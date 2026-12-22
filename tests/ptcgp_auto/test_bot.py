@@ -436,7 +436,31 @@ def test_a_match_is_reported_once_it_is_left(
 
 def test_no_match_no_report(bot: Bot, played: list[Match]) -> None:
     """The result of a match somebody else played isn't the bot's."""
-    tell(bot, during(0, 5, EVENT), during(5, 9, WON), during(9, 10, EVENT))
+    tell(bot, during(0, 4, WON), during(4, 5, EVENT))
+
+    assert not played
+
+
+def test_its_own_match_counts_even_if_only_its_end_was_seen(bot: Bot, played: list[Match]) -> None:
+    """The game can close while a match loads, and the opponent give up before it is back."""
+    tell(
+        bot,
+        during(0, 2, EVENT),
+        during(2, 9, see(Sign.SEARCHING)),
+        during(9, 40, Trouble.GAME_CLOSED),
+        during(40, 41, see(Sign.RESUME)),
+        during(48, 52, WON),
+        during(60, 61, EVENT),
+    )
+
+    assert played == [Match(result=Result.WON)]
+
+
+def test_a_search_is_no_match_yet(bot: Bot, played: list[Match]) -> None:
+    """It can end without one, and a page that has no result can say *Tap to continue* too."""
+    searching, page = see(Sign.SEARCHING), see(Sign.CONTINUE)
+
+    tell(bot, during(0, 9, searching), during(9, 10, page), during(10, 11, EVENT))
 
     assert not played
 
