@@ -158,6 +158,27 @@ def test_a_restart_tells_why_and_what_was_on_the_screen(folder: Path, phone: Ins
     assert phone.game_in_front()
 
 
+def test_a_restart_only_tells_what_was_seen_since_the_last(
+    folder: Path, running: Instance, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While BlueStacks stays closed, the same old picture would push the useful ones out."""
+    android = folder / "android"
+    address = android.read_text()
+    android.unlink()
+    changes: Iterator[Callable[[], object]] = iter(
+        [lambda: android.write_text(address), android.unlink]
+    )
+    monkeypatch.setattr(Instance, "restart_game", lambda _: next(changes, lambda: None)())
+    told: list[bool] = []
+
+    def complain(_: str, screen: Image | None) -> None:
+        told.append(screen is not None)
+
+    play(running, READER, Decisions(*[Restart("trouble")] * 3), complain, pause=0)
+
+    assert told == [False, True, False]
+
+
 def test_a_tap_that_fails_is_no_reason_to_end(folder: Path, running: Instance) -> None:
     """The phone can go away between a look and a tap. The next look shows it."""
     decide = Decisions(Tap((450, 1251)))

@@ -30,7 +30,7 @@ def play(
     :param reader: What reads the game's screen.
     :param decide: The bot's decision, by the time and what is seen then.
     :param complain: What to do about a problem, by what to tell the user about it and, if the game
-        is started again, the last screen there was.
+        is started again, the last screen since it last was.
     :param pause: The time between two looks, in seconds.
     :raise SetupError: When the game isn't installed.
     """
@@ -59,6 +59,7 @@ def play(
                     phone.drag(start, end)
                 case Restart(reason):
                     complain(f"{reason}, restarting", screen)
+                    screen = None
                     phone.restart_game()
                 case None:
                     pass

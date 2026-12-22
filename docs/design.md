@@ -124,7 +124,7 @@ In `%LOCALAPPDATA%\ptcgp-auto`:
 
 - `matches.jsonl`, a line of JSON per match: its result, who went first, how long the opponent took
   in turn zero, and when they gave up.
-- `problems`, a folder with the last screenshot before each of the last 50 restarts. They show player
+- `problems`, a folder with the last 50 screenshots from right before a restart. They show player
   names, so they never go into the repository.
 
 ## Languages

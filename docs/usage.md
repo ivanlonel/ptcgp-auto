@@ -73,5 +73,5 @@ In the folder `%LOCALAPPDATA%\ptcgp-auto`:
 
 - `matches.jsonl` has a line for each match: how it ended, and when. It shows, for example, whether
   a shorter `--wait` would do.
-- `problems` has the last picture before each of the last 50 restarts. They show the players' names,
+- `problems` has the last 50 pictures from right before a restart. They show the players' names,
   so blank those before you send one to anybody.
