@@ -1,0 +1,14 @@
+# Icons that look the same in every language. Each table names a picture of this folder and says
+# where it is on a 900x1600 screen: its top left corner.
+
+[battle_tab] # the cards of the bottom bar, while another tab is open
+at = [590, 1516]
+
+[clock] # beside the player's remaining time, once the battle has begun
+at = [60, 1556]
+
+[close] # the ✕ under a pop-up
+at = [420, 1478]
+
+[menu] # the ☰ of a match
+at = [42, 1297]

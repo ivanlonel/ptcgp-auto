@@ -1,0 +1,191 @@
+"""Tests for reading the game's screen, on real screens blanked but for the areas the bot reads."""
+
+import shutil
+from pathlib import Path
+from typing import Final
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from numpy.testing import assert_array_equal
+
+from ptcgp_auto.screen import LANGUAGES, Image, Reader, Sign, decode, encode
+
+SCREENS: Final = Path(__file__).parent / "screens"
+SIGNS: Final = {
+    "authentication": {Sign.OK},
+    "battle_menu": {Sign.VERSUS},
+    "confirm": {Sign.CONFIRM, Sign.MENU, Sign.CLOCK},
+    "emblem": {Sign.EMBLEM},
+    "event": {Sign.START},
+    "going_first": {Sign.SETUP, Sign.MENU},
+    "going_second": {Sign.SETUP, Sign.SECOND, Sign.MENU},
+    "home": {Sign.BATTLE_TAB},
+    "interrupted": {Sign.RESUME},
+    "lost": {Sign.LOST},
+    "no_connection": {Sign.RETRY},
+    "no_connection_at_launch": {Sign.RETRY},
+    "opponent_benched": {Sign.END_TURN, Sign.MENU, Sign.CLOCK},
+    "our_turn": {Sign.END_TURN, Sign.MENU, Sign.CLOCK},
+    "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
+    "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
+    "searching": {Sign.SEARCHING},
+    "splash": {Sign.CONTINUE},
+    "surrender": {Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK},
+    "thanked": {Sign.CLOSE, Sign.WON},
+    "thanks": {Sign.THANKS, Sign.CLOSE, Sign.WON},
+    "their_turn": {Sign.MENU, Sign.CLOCK},
+    "their_turn_blue_mat": {Sign.MENU, Sign.CLOCK},
+    "title": {Sign.TITLE},
+    "unstable": {Sign.OFFLINE, Sign.CLOCK},
+    "versus_menu": {Sign.EVENT},
+    "waiting": {Sign.MENU},
+    "won": {Sign.WON, Sign.CONTINUE},
+    "won_next": {Sign.WON, Sign.NEXT},
+}
+"""What a person sees on each test screen."""
+READER: Final = Reader()
+
+
+def screen(name: str, language: str = "pt-BR") -> Image:
+    """
+    Load a test screen.
+
+    :param name: Its name.
+    :param language: The game's language.
+    :return: The screen.
+    """
+    return decode((SCREENS / language / f"{name}.png").read_bytes())
+
+
+@pytest.mark.parametrize("language", {folder.name for folder in LANGUAGES.iterdir()} - {"common"})
+def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
+    """In every language, each screen the bot meets is told from all the others."""
+    reader = Reader(language)
+    names = {path.stem for path in (SCREENS / language).iterdir()}
+
+    seen = {name: set(reader.read(screen(name, language)).signs) for name in names}
+
+    assert seen == {name: SIGNS[name] for name in names}
+    assert set().union(*seen.values()) == set(Sign), "a sign that is on none could be misplaced"
+
+
+@pytest.mark.parametrize(
+    ("name", "sign", "point"),
+    [
+        ("thanks", Sign.THANKS, (449, 1288)),
+        ("interrupted", Sign.RESUME, (645, 1065)),
+        ("title", Sign.TITLE, (450, 1368)),
+    ],
+    ids=["a button", "a question", "the title"],
+)
+def test_a_tap_goes_where_it_works(name: str, sign: Sign, point: tuple[int, int]) -> None:
+    """
+    The middle of a button is safe.
+
+    A question is known by its text but answered on a button, and a tap on the title's logo isn't
+    sure to start the game.
+    """
+    assert READER.read(screen(name)).signs[sign] == point
+
+
+@given(dx=st.integers(-12, 12), dy=st.integers(-12, 12))
+def test_a_sign_a_little_off_its_place_is_tapped_where_it_is(dx: int, dy: int) -> None:
+    """The game shifts some buttons by a few pixels as they come in."""
+    shifted = np.roll(screen("thanks"), (dy, dx), axis=(0, 1))
+
+    assert READER.read(shifted).signs[Sign.THANKS] == (449 + dx, 1288 + dy)
+
+
+def test_a_sign_elsewhere_is_not_that_sign() -> None:
+    """The same words in another place belong to another screen."""
+    shifted = np.roll(screen("thanks"), 60, axis=0)
+
+    assert Sign.THANKS not in READER.read(shifted).signs
+
+
+def test_a_button_that_says_something_else_is_not_that_button() -> None:
+    """The same button with another text, which begins alike, does something else."""
+    other = screen("event")
+    other[:, 458:] = other[1222, 365]
+
+    assert Sign.START not in READER.read(other).signs
+
+
+@pytest.mark.parametrize(
+    ("name", "benched"),
+    [("our_turn", False), ("their_turn_blue_mat", False), ("opponent_benched", True)],
+)
+def test_the_opponents_bench_is_seen(name: str, *, benched: bool) -> None:
+    """A Pokémon on the opponent's bench shows by its health bar, not by any bright colour."""
+    assert READER.read(screen(name)).benched is benched
+
+
+@given(colour=st.tuples(*[st.integers(0, 255)] * 3))
+def test_a_plain_screen_shows_nothing(colour: tuple[int, int, int]) -> None:
+    """A fade to one colour is no sign, whatever the colour."""
+    assert not READER.read(np.full((1600, 900, 3), colour, np.uint8)).signs
+
+
+@given(seed=st.integers(0, 2**32 - 1))
+def test_noise_shows_nothing(seed: int) -> None:
+    """A picture of anything else is no sign."""
+    noise = np.random.default_rng(seed).integers(0, 256, (1600, 900, 3), np.uint8)
+
+    assert not READER.read(noise).signs
+
+
+def test_a_screen_on_its_side_shows_nothing() -> None:
+    """Another app can turn the screen: that isn't the game, and it must not stop the bot."""
+    seen = READER.read(np.rot90(screen("event")))
+
+    assert not seen.signs
+    assert not seen.benched
+
+
+def test_a_language_without_a_sign_is_refused(tmp_path: Path) -> None:
+    """A new language says at once which of its pictures is missing."""
+    shutil.copytree(LANGUAGES, tmp_path, dirs_exist_ok=True)
+    places = tmp_path / "pt-BR" / "signs.toml"
+    text = places.read_text(encoding="utf-8")
+    places.write_text(text.replace("[thanks]", "[won_twice]"), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="won_twice"):
+        Reader(languages=tmp_path)
+
+    places.write_text(text[: text.index("[thanks]")], encoding="utf-8")
+
+    with pytest.raises(ValueError, match="thanks, title, versus, won"):
+        Reader(languages=tmp_path)
+
+
+@pytest.mark.parametrize("content", [b"", b"not a picture"])
+def test_a_broken_picture_is_refused(tmp_path: Path, content: bytes) -> None:
+    """A file that isn't a picture is named, instead of a sign that is never seen."""
+    shutil.copytree(LANGUAGES, tmp_path, dirs_exist_ok=True)
+    (tmp_path / "pt-BR" / "thanks.png").write_bytes(content)
+
+    with pytest.raises(ValueError, match=r"thanks\.png"):
+        Reader(languages=tmp_path)
+
+
+@pytest.mark.parametrize("place", ["[1264, 392]", "[392, 1590]"])
+def test_a_place_off_the_screen_is_refused(tmp_path: Path, place: str) -> None:
+    """Swapped coordinates are named, instead of an error at every look."""
+    shutil.copytree(LANGUAGES, tmp_path, dirs_exist_ok=True)
+    places = tmp_path / "pt-BR" / "signs.toml"
+    text = places.read_text(encoding="utf-8")
+    places.write_text(text.replace("[392, 1264]", place), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"thanks\.png"):
+        Reader(languages=tmp_path)
+
+
+def test_a_screenshot_survives_being_written(tmp_path: Path) -> None:
+    """It is read back as it was, wherever it is: OpenCV itself can't write below *João*."""
+    folder = tmp_path / "João"
+    folder.mkdir()
+    (folder / "screen.png").write_bytes(encode(screen("thanks")))
+
+    assert_array_equal(decode((folder / "screen.png").read_bytes()), screen("thanks"))

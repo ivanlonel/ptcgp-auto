@@ -65,6 +65,18 @@ With Ctrl+C, after `--matches N`, or after `--wins N`, both counted from its sta
 result it never saw counts as a match, not as a win. With `--close`, it also closes the BlueStacks
 instance once the number is reached.
 
+## How it reads the screen
+
+It takes a screenshot through BlueStacks' debug bridge (adb) and compares a few small areas with
+pictures of the buttons and titles it knows, each within 12 pixels of its usual place. A sign that
+is there scores 0.80 or more out of 1; on 4,296 recorded screens, nothing else scored above 0.70.
+It taps the middle of the picture it found, never a place it only assumes. The two exceptions are a
+question, known by its text and answered on a button of its own, and the title screen, known by its
+logo.
+
+An opponent's Pokémon on the bench shows by its health bar, which is green while it is whole. That
+needs no picture, so it works for any card.
+
 ## What it leaves alone
 
 It plays no card after the first Basic Pokémon, claims no reward, opens no pack and sends no friend

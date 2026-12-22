@@ -1,0 +1,67 @@
+# The game's texts in Portuguese. Each table names a picture of this folder and says where it is
+# on a 900x1600 screen: its top left corner. A tap goes to the picture's middle, or to `tap`.
+
+[battle] # "Batalhar", in turn zero
+at = [695, 692]
+
+[confirm] # the red "Render-se" that confirms a surrender
+at = [360, 898]
+
+[continue] # "Toque para continuar", on a result's first pages
+at = [232, 1472]
+
+[emblem] # "Toque para Continuar", under a new emblem
+at = [224, 1490]
+
+[end_turn] # "Encerrar turno"
+at = [656, 697]
+
+[event] # "Partidas de Evento"
+at = [94, 1004]
+
+[lost] # "Derrota..."
+at = [236, 322]
+
+[next] # "Próximo", on a result's last page
+at = [373, 1486]
+
+[offline] # "Conexão instável"
+at = [348, 686]
+
+[ok] # "OK", under an error that ends the session
+at = [400, 1090]
+
+[resume] # "... em progresso. Quer continuar?", after a crash in a battle; the tap is on "Sim"
+at = [100, 670]
+tap = [645, 1065]
+
+[retry] # "Tentar novamente", under a communication error
+at = [292, 1094]
+
+[searching] # "Buscando oponente..."
+at = [232, 440]
+
+[second] # "Você será o segundo a jogar.", in turn zero
+at = [412, 272]
+
+[setup] # "Limite de tempo" in the middle of the board: turn zero. The opponent's card shines
+at = [350, 672] # through the rows above
+
+[start] # "Batalhar!", on the event's screen
+at = [372, 1228]
+
+[surrender] # "Render-se", in a match's menu
+at = [308, 1022]
+
+[thanks] # "Valeu!"
+at = [392, 1264]
+
+[title] # the logo of the title screen; the tap is on "Toque para iniciar"
+at = [284, 836]
+tap = [450, 1368]
+
+[versus] # "Contra", in the battle menu
+at = [180, 1222]
+
+[won] # "Vitória!", above a result
+at = [284, 326]

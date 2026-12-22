@@ -29,6 +29,11 @@ exclude_patterns: Final[list[str]] = ["_build"]
 
 # Unresolved cross-references are warnings, and the build treats warnings as errors.
 nitpicky: Final[bool] = True
+# numpy documents these two, but not as the classes Sphinx looks for.
+nitpick_ignore: Final[list[tuple[str, str]]] = [
+    ("py:class", "numpy._typing._array_like.NDArray"),
+    ("py:class", "numpy.uint8"),
+]
 
 autodoc_default_options: Final[dict[str, bool]] = {"members": True, "undoc-members": True}
 autodoc_member_order: Final[str] = "bysource"
@@ -39,6 +44,8 @@ autosummary_ignore_module_all: Final[bool] = False
 intersphinx_timeout: Final[int] = 30
 intersphinx_mapping: Final[dict[str, tuple[str, None]]] = {
     "cyclopts": ("https://cyclopts.readthedocs.io/en/stable/", None),
+    "numpy": ("https://numpy.org/doc/stable/", None),
+    "pydantic": ("https://docs.pydantic.dev/latest/", None),
     "python": ("https://docs.python.org/3/", None),
 }
 

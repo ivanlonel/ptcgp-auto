@@ -26,6 +26,9 @@ classifiers = [
 # A runtime dependency is declared by the change that first imports it (deptry enforces this).
 dependencies = [
   "cyclopts~=5.8.1",
+  "numpy~=2.5.5",
+  "opencv-python-headless~=5.1.0.95",
+  "pydantic~=2.14.4",
 ]
 urls.Repository = "https://github.com/ivanlonel/ptcgp-auto"
 scripts.ptcgp-auto = "ptcgp_auto.cli:main"
@@ -108,6 +111,8 @@ lint.per-file-ignores."tests/**/*.py" = [
   "PLR2004", # Magic values are OK in tests
   "S101",    # assert is a first class citizen in pytest tests
 ]
+# pydantic reads a model's field types when it builds the class, so their imports stay real.
+lint.flake8-type-checking.runtime-evaluated-base-classes = [ "pydantic.BaseModel" ]
 lint.mccabe.max-complexity = 12  # default 10  # C901
 lint.pylint.max-args = 10  # default 5  # PLR0913
 
@@ -147,6 +152,7 @@ jobs = 1
 known_first_party = [ "ptcgp_auto" ]
 
 [tool.typos]
+files.extend-exclude = [ "src/ptcgp_auto/languages/*/" ]  # they quote the game's own text
 default.extend-words.CPY = "CPY"  # ruff's flake8-copyright rules: CPY001
 default.extend-words.Valeu = "Valeu"  # the game's thanks, in Portuguese
 
