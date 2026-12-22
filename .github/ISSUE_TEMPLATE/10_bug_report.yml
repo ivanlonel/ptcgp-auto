@@ -25,7 +25,7 @@ body:
       label: Steps to reproduce
       description: The commands you ran, in order.
       placeholder: |
-        1. ptcgp-auto event Ivan3 --wins 5
+        1. ptcgp-auto event 1 --wins 5
     validations:
       required: true
 
