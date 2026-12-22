@@ -33,6 +33,7 @@ LEADS: Final = {
     Sign.STEP_UP: ("list", 1),
     Sign.CONTINUE: ("rewards", 1),
     Sign.CANCEL: ("page", 1),
+    Sign.CLOSE: ("list", 1),
 }
 """Where a tap leads, and how many seconds nothing shows on the way."""
 ROW: Final = 600
@@ -66,7 +67,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.page, self.shows, self.scroll = page, 0, 0
         self.deck = self.marked = len(tagged) - 1
         self.won, self.auto, self.ends, self.left = 0, False, -1, 0
-        self.victory, self.opened = False, 0
+        self.victory, self.opened, self.deaf = False, 0, 0
         self.played: list[tuple[int, int]] = []
         """The battle and the deck of each one that was played, both counted from 0."""
         self.shown: list[bool] = []
@@ -186,6 +187,8 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         match action:
             case Restart():
                 self.page, self.shows, self.left = "title", now + 40, now
+            case Drag() if self.deaf:
+                self.deaf -= 1
             case Drag((_, start), (_, end), seconds):
                 assert seconds >= 2, "a quick swipe skips half a screen"
                 rows = (len(self.tagged) + 2) // 2
