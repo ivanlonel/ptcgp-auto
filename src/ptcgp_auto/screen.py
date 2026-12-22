@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 __all__ = [
+    "COUNTERS",
     "HEALTH_BARS",
     "LANGUAGES",
     "MARGIN",
@@ -55,6 +56,26 @@ SCENE: Final = np.s_[620:1300, 40:790]
 """What changes when a list scrolls: neither its title, nor the handle beside it."""
 HEALTH_BARS: Final = (np.s_[182:189, 306:355], np.s_[182:189, 485:534], np.s_[182:189, 664:713])
 """Where the health of each Pokémon on the opponent's bench shows, in green while it is whole."""
+COUNTERS: Final = np.s_[643:1335, 380:540]
+"""Where the counters of the random battles' levels are, on their list."""
+WHITE: Final = 225
+"""How bright, in each colour, the number of a deck is at least. No deck's colour is."""
+MISS: Final = 0.16
+"""How much of a digit may differ from its picture. It was 0.12 at most, and 0.28 from others."""
+CUT: Final = 0.16
+"""How much of a digit's top may be hidden."""
+INK: Final = 195
+"""How bright the numbers of a counter are at most."""
+SAME: Final = 0.8
+"""
+How much, from -1 to 1, the two numbers of a counter must look alike to be the same.
+
+The same ones scored 0.92 or more, others 0.32 at most.
+"""
+WIDTH: Final = 2
+"""How many pixels wider one of them may be then."""
+ROW: Final = 20
+"""How far above or below its counter the tick of a level can be."""
 
 
 class Sign(StrEnum):
@@ -110,6 +131,10 @@ class Sign(StrEnum):
     """The button under an error that ends the session."""
     OPEN = "open"
     """A reward of a step-up battle that is open and not won yet."""
+    RANDOM = "random"
+    """The button of the random battles."""
+    RANDOMS = "randoms"
+    """The title of the list of random battles."""
     RECOMMENDED = "recommended"
     """The tag of a deck the game recommends, among the player's decks."""
     RESUME = "resume"
@@ -140,6 +165,8 @@ class Sign(StrEnum):
     """The button that thanks the opponent."""
     TITLE = "title"
     """The title screen."""
+    UNFINISHED = "unfinished"
+    """The flag beside a random level's counter, while the level has rewards left."""
     VERSUS = "versus"
     """The button of the matches against people."""
     WON = "won"
@@ -258,6 +285,8 @@ class Seen:
     """Each place of the signs that scroll, in reading order. ``signs`` has the first."""
     scene: bytes = field(default=b"", compare=False)
     """A very small picture of what is there."""
+    decks: Mapping[int, Point] = field(default_factory=dict)
+    """The number of each deck that shows, among the player's or on a battle's page, and where."""
 
     def shows_the_same(self, other: Seen) -> bool:
         """
@@ -288,6 +317,10 @@ class Reader:
         if missing := sorted(set(Sign) - self.pictures.keys()):
             message = f"{languages / language} says nothing of: {', '.join(missing)}"
             raise ValueError(message)
+        digits = cv2.cvtColor(
+            decode((languages / "common" / "digits.png").read_bytes()), cv2.COLOR_BGR2GRAY
+        )
+        self._digits: Final = np.hsplit(digits, 10)
 
     def read(self, screen: Image) -> Seen:
         """
@@ -305,14 +338,77 @@ class Reader:
                 if point := picture.find(screen):
                     signs[sign] = point
             elif points := picture.find_all(screen):
-                signs[sign], places[sign] = points[0], points
+                places[sign] = points
+        ticks = places.get(Sign.DONE, ())
+        places[Sign.UNFINISHED] = tuple(
+            flag
+            for flag in places.get(Sign.UNFINISHED, ())
+            if not (_is_full(screen, flag) and any(abs(flag[1] - y) < ROW for _, y in ticks))
+        )
+        places = {sign: points for sign, points in places.items() if points}
+        signs |= {sign: points[0] for sign, points in places.items()}
+        numbers = {}
+        if Sign.DECKS in signs:
+            numbers = self._read_numbers(screen, np.s_[318:1320, 40:640], 88)
+        elif Sign.FIGHT in signs:
+            numbers = self._read_numbers(screen, np.s_[820:920, 300:440], 67)
         grey = cv2.cvtColor(screen[SCENE], cv2.COLOR_BGR2GRAY)
         return Seen(
             signs,
             benched=any(_is_green(screen[area]) for area in HEALTH_BARS),
             places=places,
             scene=cv2.resize(grey, (12, 20), interpolation=cv2.INTER_AREA).tobytes(),
+            decks=numbers,
         )
+
+    def _read_numbers(
+        self, screen: Image, area: tuple[slice, slice], height: int
+    ) -> dict[int, Point]:
+        """
+        Read the decks' numbers: two white digits each, on any colour.
+
+        :param screen: The screen.
+        :param area: Where they can be.
+        :param height: How high a digit is there.
+        :return: The middle of each number that shows whole.
+        """
+        white = (screen[area].min(axis=2) >= WHITE).astype(np.uint8)
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(white)
+        digits = [
+            (x, y + high, digit)
+            for label, (x, y, width, high, _) in enumerate(stats.tolist())
+            if label and width < height and 1 - CUT < high / height < 1 + CUT / 2
+            if (digit := self._read_digit(labels[y : y + high, x : x + width] == label, height))
+            is not None
+        ]
+        half = height // 2
+        left, top = area[1].start + half // 2, area[0].start - half
+        return {
+            10 * tens + ones: (left + (x + right) // 2, top + bottom)
+            for x, bottom, tens in digits
+            for right, level, ones in digits
+            if half < right - x < height and abs(level - bottom) < height * CUT / 2
+        }
+
+    def _read_digit(self, shape: npt.NDArray[np.bool_], height: int) -> int | None:
+        """
+        Read a digit. The shadow of the deck's tag can hide its top.
+
+        :param shape: Where it is white.
+        :param height: How high it is when it shows whole.
+        :return: The digit, or ``None`` when it is something else.
+        """
+        rows, columns = self._digits[0].shape
+        if shape.shape[0] < height * (1 - CUT / 3):
+            rows = round(rows * shape.shape[0] / height)
+        white = shape.astype(np.uint8) * 255
+        small = cv2.resize(white, (columns, rows), interpolation=cv2.INTER_AREA)
+        misses = [
+            cv2.norm(small, digit[-rows:], cv2.NORM_L1) / 255 / small.size
+            for digit in self._digits
+        ]
+        best = min(misses)
+        return misses.index(best) if best < MISS else None
 
 
 def _load(folder: Path) -> dict[Sign, Picture]:
@@ -339,6 +435,38 @@ def _load(folder: Path) -> dict[Sign, Picture]:
             raise ValueError(message)
         pictures[sign] = Picture(image, place)
     return pictures
+
+
+def _is_full(screen: Image, flag: Point) -> bool:
+    """
+    Tell whether both numbers of a level's counter are the same.
+
+    :param screen: The screen.
+    :param flag: The flag beside the counter.
+    :return: Whether they are.
+    """
+    x, y = flag
+    # The stroke between them is 86 pixels right of the flag.
+    one, other = (
+        _trim(screen[y - 20 : y + 20, left : left + 38].max(axis=2)) for left in (x + 41, x + 93)
+    )
+    if not one.size or not other.size or abs(one.shape[1] - other.shape[1]) > WIDTH:
+        return False
+    fitted = cv2.resize(other, one.shape[::-1])
+    return float(cv2.matchTemplate(fitted, one, cv2.TM_CCOEFF_NORMED)[0, 0]) >= SAME
+
+
+def _trim(grey: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
+    """
+    Cut a dark number out of its surroundings.
+
+    :param grey: The number, on something bright.
+    :return: The number alone, or nothing if there is none.
+    """
+    rows, columns = np.nonzero(grey < INK)
+    if not rows.size:
+        return grey[:0]
+    return grey[rows.min() : rows.max() + 1, columns.min() : columns.max() + 1]
 
 
 def _is_green(part: Image) -> bool:

@@ -21,6 +21,9 @@ SIGNS: Final = {
     "confirm": {Sign.CONFIRM, Sign.MENU, Sign.CLOCK},
     "decks": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED},
     "decks_chosen": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED, Sign.CHOSEN},
+    "decks_further": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE},
+    "decks_middle": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE},
+    "decks_top": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.CHOSEN},
     "emblem": {Sign.EMBLEM},
     "event": {Sign.START, Sign.BATTLE_MENU},
     "fight": {Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE},
@@ -35,10 +38,13 @@ SIGNS: Final = {
     "no_connection_at_launch": {Sign.RETRY},
     "opponent_benched": {Sign.END_TURN, Sign.MENU, Sign.CLOCK},
     "our_turn": {Sign.END_TURN, Sign.MENU, Sign.CLOCK},
+    "randoms": {Sign.RANDOMS, Sign.UNFINISHED, Sign.DONE, Sign.BATTLE_MENU},
+    "randoms_end": {Sign.RANDOMS, Sign.UNFINISHED, Sign.BATTLE_MENU},
+    "randoms_finished": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "searching": {Sign.SEARCHING},
-    "solo_menu": {Sign.STEP_UP, Sign.BATTLE_MENU},
+    "solo_menu": {Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU},
     "splash": {Sign.CONTINUE},
     "steps": {Sign.STEPS, Sign.OPEN, Sign.DONE, Sign.BATTLE_MENU},
     "steps_won": {Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU},
@@ -152,6 +158,55 @@ def test_a_locked_battle_is_not_open() -> None:
 
     assert Sign.STEPS in seen.signs
     assert Sign.OPEN not in seen.signs
+
+
+@pytest.mark.parametrize(
+    ("name", "levels"),
+    [("randoms", [1208]), ("randoms_end", [967, 1301]), ("randoms_finished", [])],
+    ids=["1/1 and 1/2", "0/4 and 0/5", "1/1 and 2/2"],
+)
+def test_a_level_with_a_full_counter_is_finished(name: str, levels: list[int]) -> None:
+    """The tick isn't enough: the game shows it once the level was won."""
+    places = READER.read(screen(name)).places.get(Sign.UNFINISHED, ())
+
+    assert [y for _, y in places] == pytest.approx(levels, abs=3)
+
+
+def test_a_level_that_was_never_won_is_not_finished() -> None:
+    """The points of lost battles can fill its counter, but the first win still pays."""
+    unwon = screen("randoms_finished")
+    unwon[:, 600:] = 0
+
+    assert len(READER.read(unwon).places[Sign.UNFINISHED]) == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "numbers"),
+    [
+        ("decks_top", {1, 2, 3}),
+        ("decks_middle", {4, 5, 6, 7}),
+        ("decks_further", {8, 9, 10, 11}),
+        ("decks_chosen", {26, 27}),
+        ("fight", {17}),
+        ("fight_auto", {6}),
+        ("event", set()),
+    ],
+)
+def test_the_numbers_of_the_decks_are_read(name: str, numbers: set[int]) -> None:
+    """Among the player's decks, and on a battle's page, where they are smaller."""
+    assert READER.read(screen(name)).decks.keys() == numbers
+
+
+@given(shift=st.integers(-500, 500))
+def test_a_deck_is_never_taken_for_another(shift: int) -> None:
+    """Wherever the decks have scrolled to: a number that is cut off isn't read at all."""
+    decks = screen("decks_middle")
+    decks[318:1320] = np.roll(decks[318:1320], shift, axis=0)
+
+    seen = READER.read(decks).decks
+
+    assert seen.keys() <= {4, 5, 6, 7}
+    assert all((x > 450) == number % 2 for number, (x, _) in seen.items())
 
 
 @pytest.mark.parametrize(("shift", "same"), [(0, True), (60, False), (-60, False)])
