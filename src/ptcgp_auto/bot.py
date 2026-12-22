@@ -42,6 +42,8 @@ REACTION: Final = 2
 """How long a button gets to react to a tap, in seconds."""
 LEAVING: Final = 10
 """How long the game takes to leave a match or its result, in seconds. Its buttons still show."""
+NO: Final = (255, 1065)
+"""Where the answer *No* is, under the question whether to go on with a solo battle."""
 THANKS: Final = 3
 """How often to try to thank the opponent."""
 PUNCTUAL: Final = 5
@@ -67,6 +69,7 @@ OVER: Final = frozenset({Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.THANKS, Sig
 """The signs of a match that has ended."""
 ORDER: Final = (
     Sign.RESUME,
+    Sign.RESUME_SOLO,
     Sign.RETRY,
     Sign.OK,
     Sign.OFFLINE,
@@ -491,6 +494,8 @@ class Bot:
                 return Stop()
             case Sign.SETUP:
                 return self._course.next_card(now)
+            case Sign.RESUME_SOLO:
+                return self._tap(now, sign, NO)
             case Sign.RETRY | Sign.OK:
                 return Tap(signs[sign]) if self._watch.errors.take(now) else None
             case _:
