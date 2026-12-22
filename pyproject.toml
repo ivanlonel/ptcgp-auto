@@ -115,6 +115,9 @@ lint.per-file-ignores."tests/**/*.py" = [
   "PLR2004", # Magic values are OK in tests
   "S101",    # assert is a first class citizen in pytest tests
 ]
+lint.per-file-ignores."tests/fakes/*.py" = [
+  "T201", # A program that stands in for another answers by printing
+]
 # pydantic reads a model's field types when it builds the class, so their imports stay real.
 lint.flake8-type-checking.runtime-evaluated-base-classes = [ "pydantic.BaseModel" ]
 lint.mccabe.max-complexity = 12  # default 10  # C901
