@@ -15,6 +15,10 @@ if TYPE_CHECKING:
 
 ROOT: Final = Path(__file__).parents[2]
 SCREENS: Final = ROOT / "tests" / "ptcgp_auto" / "screens" / "pt-BR"
+EVENT: Final = [
+    np.s_[1216:1286, 360:540],  # Batalhar!
+    np.s_[1504:1582, 578:652],  # the open battle tab
+]
 BATTLE: Final = [
     np.s_[685:745, 644:856],  # Encerrar turno
     np.s_[1285:1367, 30:114],  # the ☰
@@ -36,9 +40,7 @@ def blank(monkeypatch: pytest.MonkeyPatch, *arguments: Path | str) -> None:
     runpy.run_path(script, run_name="__main__")
 
 
-@pytest.mark.parametrize(
-    ("name", "areas"), [("event", [np.s_[1216:1286, 360:540]]), ("opponent_benched", BATTLE)]
-)
+@pytest.mark.parametrize(("name", "areas"), [("event", EVENT), ("opponent_benched", BATTLE)])
 def test_only_what_the_bot_reads_is_left(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

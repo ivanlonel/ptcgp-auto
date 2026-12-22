@@ -58,6 +58,8 @@ class Sign(StrEnum):
 
     BATTLE = "battle"
     """The button that ends turn zero, once a Basic Pokémon is down."""
+    BATTLE_MENU = "battle_menu"
+    """The battle menu's icon in the bottom bar, on any of its pages. It leads to the first."""
     BATTLE_TAB = "battle_tab"
     """The battle menu's icon in the bottom bar, while another menu is open."""
     CLOCK = "clock"

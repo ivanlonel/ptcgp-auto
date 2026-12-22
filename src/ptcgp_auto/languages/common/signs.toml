@@ -1,6 +1,9 @@
 # Icons that look the same in every language. Each table names a picture of this folder and says
 # where it is on a 900x1600 screen: its top left corner.
 
+[battle_menu] # the cards of the bottom bar, while their tab is open
+at = [590, 1516]
+
 [battle_tab] # the cards of the bottom bar, while another tab is open
 at = [590, 1516]
 
