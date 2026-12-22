@@ -65,6 +65,10 @@ until = [700, 1240]
 at = [100, 670]
 tap = [645, 1065]
 
+[resume_solo] # "... em progresso. Deseja retomá-la?", the same in a solo battle
+at = [148, 670]
+tap = [645, 1065]
+
 [retry] # "Tentar novamente", under a communication error
 at = [292, 1094]
 

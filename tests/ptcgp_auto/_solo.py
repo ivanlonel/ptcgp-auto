@@ -22,7 +22,7 @@ MENUS: Final = {
     "home": [Sign.BATTLE_TAB],
     "battle menu": [Sign.VERSUS, Sign.SOLO, Sign.BATTLE_MENU],
     "solo menu": [Sign.STEP_UP, Sign.BATTLE_MENU],
-    "interrupted": [Sign.RESUME],
+    "interrupted": [Sign.RESUME_SOLO],
     "splash": [Sign.CONTINUE],
 }
 LEADS: Final = {
@@ -233,7 +233,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 self.deck, self.page, self.shows = self.marked, "page", now + 1
             case _, Sign.TITLE if self.ends >= 0:
                 self.page, self.shows = "interrupted", now + 3
-            case _, Sign.RESUME:
+            case _, Sign.RESUME_SOLO:
                 self.page, self.shows = ("battle", now + 8) if self.ends >= 0 else ("home", now)
             case "rewards", Sign.NEXT:
                 self.shown.append(self.victory)
