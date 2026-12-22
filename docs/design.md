@@ -76,8 +76,9 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 ## When it stops
 
 With Ctrl+C, after `--matches N`, or after `--wins N`, both counted from its start. A match whose
-result it never saw counts as a match, not as a win. With `--close`, it also closes the BlueStacks
-instance once the number is reached.
+result it never saw counts as a match, not as a win. One that was over before it saw any of it
+counts by its result, as long as it saw the game look for the opponent. With `--close`, it also
+closes the BlueStacks instance once the number is reached.
 
 ## How it reads the screen
 

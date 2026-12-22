@@ -278,6 +278,8 @@ class _Watch:
 class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
     """How the match in progress goes, or that there is none. It keeps the time of each step."""
 
+    sought: bool = False
+    """Whether the game has looked for an opponent."""
     last: float = -inf
     """When it was last seen to go on."""
     turn_zero: float | None = None
@@ -312,7 +314,7 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
     @property
     def began(self) -> bool:
         """Whether there is a match."""
-        return self.last > -inf
+        return self.last > -inf or self.over is not None
 
     def note(self, now: float, seen: Seen, wait: float) -> bool:
         """
@@ -324,7 +326,9 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
         :return: Whether the match has got further.
         """
         signs = seen.signs.keys()
-        if not self.began and not signs & PLAYING:
+        self.sought |= Sign.SEARCHING in signs
+        ended = self.sought and signs & {Sign.WON, Sign.LOST}
+        if not (self.began or signs & PLAYING or ended):
             return False
         steps = self.began, self.turn_zero, self.battle, self.turn, self.over
         self.plays_first &= Sign.SECOND not in signs
