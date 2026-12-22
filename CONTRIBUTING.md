@@ -1,0 +1,83 @@
+# Contributing Guidelines
+
+Thanks for considering contributing to this project!
+
+These are mostly guidelines, not rules. Use your best judgment, and feel free to propose changes to this document in a pull request.
+
+## Getting set up
+
+You need Windows and [`uv`](https://docs.astral.sh/uv/), which installs Python 3.15 and every dependency for you. [`just`](https://just.systems) is optional: each recipe in the `justfile` is a plain command you can run yourself. The recipes run in PowerShell 7.4 or later (`pwsh.exe`), not in Windows PowerShell. The tests need neither BlueStacks nor the game.
+
+```text
+git clone https://github.com/ivanlonel/ptcgp-auto
+cd ptcgp-auto
+just bootstrap        # or: uv sync --locked && uv run prek install --overwrite
+```
+
+## Git hooks
+
+Quality checks run as git hooks managed by [prek](https://github.com/j178/prek), a drop-in replacement for pre-commit. `just bootstrap` installs them. To run every hook against the whole tree:
+
+```text
+just prek             # or: uv run prek run --all-files
+```
+
+prek only checks tracked files, so `git add` new files first. The hook configuration lives in `.pre-commit-config.yaml`.
+
+## Code style and checks
+
+- **Formatting and linting**: [`ruff`](https://docs.astral.sh/ruff/) with every rule selected, plus [`flake8`](https://flake8.pycqa.org/) and [`pylint`](https://www.pylint.org/).
+- **Type checking**: [`mypy`](https://mypy-lang.org/) in strict mode and [`ty`](https://docs.astral.sh/ty/). Everything is annotated, tests included.
+- **Docstrings**: Sphinx style, without `:type:` or `:rtype:` fields.
+- **Dependencies**: [`deptry`](https://deptry.com/) fails on an unused or undeclared one.
+
+The detailed rules are in [`AGENTS.md`](https://github.com/ivanlonel/ptcgp-auto/blob/main/AGENTS.md).
+
+## Tests
+
+Code is written test-first: a change comes with a test that failed before it.
+
+```text
+just test             # or: uv run pytest
+just test -k version  # arguments go to pytest
+```
+
+Branch coverage must stay at or above 90%.
+
+## Documentation
+
+The site is built with [Sphinx](https://www.sphinx-doc.org/) from `docs/`, and any warning fails the build.
+
+```text
+just docs             # build into docs/_build/html
+just docs-live        # serve at http://localhost:8000, rebuilding on every change
+```
+
+## Pull requests
+
+- Run `just check` before opening one; it is what CI runs.
+- Keep each pull request self-contained and, where possible, under 150,000 diff characters.
+- Don't open drafts: the automated reviewer skips them.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Pull requests are merged by rebase.
+
+## Releasing
+
+1. On a branch, move the entries under `## [Unreleased]` in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` section, set the version with `uv version X.Y.Z`, and merge the pull request.
+
+1. Tag the merged commit on `main` and push the tag:
+
+   ```text
+   git switch main && git pull
+   git tag -a vX.Y.Z -m "ptcgp-auto X.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+1. The Release workflow checks that the tag names the version in `pyproject.toml`, that `main` holds the tagged commit and that `CHANGELOG.md` has the version's section. It then attaches the wheel and the source distribution to a GitHub Release, with notes generated from the merged pull requests.
+
+## Maintainer setup
+
+What a fork, or the repository itself, needs once, outside the files:
+
+- **Renovate**: give the [Renovate app](https://github.com/apps/renovate) access to the repository. Its configuration is `.github/renovate.json`.
+- **`RENOVATE_TOKEN`** secret: a fine-grained personal access token for this repository only, with *Contents: read and write*. The Post-Renovate Hooks workflow pushes with it, because a push with the workflow's own token would not start CI.
+- **Pages**: *Settings → Pages → Source: GitHub Actions*.

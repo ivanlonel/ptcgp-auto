@@ -1,0 +1,46 @@
+name: Bug report
+description: Something ptcgp-auto does wrong, or a crash.
+labels:
+  - bug
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **Before attaching a screenshot**, blank out what identifies you and other players: names, friend codes and support IDs. The ones ptcgp-auto saves show whole screens.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, in order.
+      placeholder: |
+        1. ptcgp-auto event Ivan3 --wins 5
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What it printed, as text (not a screenshot), with the full error message or traceback.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: ptcgp-auto's version, BlueStacks' version, the game's version and its language.
+      placeholder: ptcgp-auto 0.1.0, BlueStacks 5.22.251.1003, game 1.8.1 in Portuguese
+    validations:
+      required: true

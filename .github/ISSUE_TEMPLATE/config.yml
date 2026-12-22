@@ -1,0 +1,6 @@
+blank_issues_enabled: true
+
+contact_links:
+  - name: Documentation
+    url: https://ivanlonel.github.io/ptcgp-auto/
+    about: How to use ptcgp-auto, its design and the contributor guide.

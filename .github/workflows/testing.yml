@@ -1,0 +1,59 @@
+name: "🎳 Testing"
+
+# A branch is checked through its pull request to main; pushes are checked on main only,
+# so a pull request's commits don't run everything twice.
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+# Supersede in-progress runs for the same branch/PR instead of stacking them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.15"
+
+jobs:
+  test:
+    # The check name is a required context of the main branch's ruleset.
+    name: "🧪 Tests"
+    # Windows only: BlueStacks doesn't run anywhere else, so neither does the application.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          # Persist uv's download cache across runs (rolling restore-keys).
+          enable-cache: true
+
+      - name: Run tests
+        run: >-
+          uv run --locked --no-dev --group test pytest
+          --junitxml=junit/test-results.xml
+          --cov-report=xml:coverage-reports/coverage.xml
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            junit/test-results.xml
+            coverage-reports/coverage.xml
+          if-no-files-found: warn

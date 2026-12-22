@@ -1,0 +1,22 @@
+name: "🏷 PR Labeler"
+
+# pull_request, since GitHub blocks pull_request_target on public repositories by default
+# (enforced since 2026-12-02). A pull request from a branch of this repository gets the write
+# token below; one from a fork gets a read-only token, so the job skips forks.
+on:
+  - pull_request
+
+jobs:
+  triage:
+    name: "🏷 Label the pull request"
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          repo-token: "${{ secrets.GITHUB_TOKEN }}"
