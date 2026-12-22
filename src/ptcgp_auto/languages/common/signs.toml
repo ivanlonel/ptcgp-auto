@@ -7,11 +7,19 @@ at = [590, 1516]
 [battle_tab] # the cards of the bottom bar, while another tab is open
 at = [590, 1516]
 
+[chosen] # the tick on the corner of the chosen deck; it scrolls with the decks
+at = [380, 318]
+until = [880, 1320]
+
 [clock] # beside the player's remaining time, once the battle has begun
 at = [60, 1556]
 
 [close] # the ✕ under a pop-up
 at = [420, 1478]
+
+[done] # the faint tick on a step-up battle that was won; it scrolls with the list
+at = [694, 600]
+until = [858, 1480]
 
 [menu] # the ☰ of a match
 at = [42, 1297]

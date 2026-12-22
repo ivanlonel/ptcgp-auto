@@ -1,14 +1,30 @@
 # The game's texts in Portuguese. Each table names a picture of this folder and says where it is
 # on a 900x1600 screen: its top left corner. A tap goes to the picture's middle, or to `tap`.
+# One that scrolls has `until` as well: it is looked for anywhere from `at` to there.
+
+[auto_off] # "Desligado", under "Auto" on a solo battle's page
+at = [618, 1504]
+
+[auto_on] # "Ligado", in the same place
+at = [618, 1504]
 
 [battle] # "Batalhar", in turn zero
 at = [695, 692]
+
+[cancel] # "Cancelar", under the player's decks
+at = [160, 1490]
+
+[choose] # "OK", under the player's decks
+at = [632, 1490]
 
 [confirm] # the red "Render-se" that confirms a surrender
 at = [360, 898]
 
 [continue] # "Toque para continuar", on a result's first pages
 at = [232, 1472]
+
+[decks] # "Escolha um Baralho"
+at = [214, 230]
 
 [emblem] # "Toque para Continuar", under a new emblem
 at = [224, 1490]
@@ -19,8 +35,14 @@ at = [656, 697]
 [event] # "Partidas de Evento"
 at = [94, 1004]
 
+[fight] # "Batalhar!", on a solo battle's page
+at = [374, 1344]
+
 [lost] # "Derrota..."
 at = [236, 322]
+
+[manual] # the switch of "Auto" in a solo battle, while it is off
+at = [736, 272]
 
 [next] # "Próximo", on a result's last page
 at = [373, 1486]
@@ -30,6 +52,14 @@ at = [348, 686]
 
 [ok] # "OK", under an error that ends the session
 at = [400, 1090]
+
+[open] # "EXP", among the rewards of a step-up battle; pale on one that is still locked
+at = [758, 700]
+until = [828, 1400]
+
+[recommended] # "Recomendado", on the corner of a deck
+at = [60, 318]
+until = [700, 1240]
 
 [resume] # "... em progresso. Quer continuar?", after a crash in a battle; the tap is on "Sim"
 at = [100, 670]
@@ -47,8 +77,20 @@ at = [412, 272]
 [setup] # "Limite de tempo" in the middle of the board: turn zero. The opponent's card shines
 at = [350, 672] # through the rows above
 
+[solo] # "Solo", in the battle menu
+at = [626, 1226]
+
 [start] # "Batalhar!", on the event's screen
 at = [372, 1228]
+
+[step_up] # "Batalha de Progressão", on the page of the solo battles
+at = [502, 1228]
+
+[steps] # "Batalha de Progressão", above their list
+at = [266, 70]
+
+[suited] # "Recomendado", on the deck of a solo battle's page
+at = [320, 806]
 
 [surrender] # "Render-se", in a match's menu
 at = [308, 1022]
