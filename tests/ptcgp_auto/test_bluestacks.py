@@ -99,12 +99,14 @@ def test_an_unclear_choice_lists_the_instances(bluestacks: BlueStacks, wanted: s
 
 
 def test_the_only_instance_needs_no_name(folder: Path, bluestacks: BlueStacks) -> None:
-    """Most people have one."""
+    """Most people have one. A name that doesn't fit it is wrong all the same."""
     lines = SETTINGS.splitlines()
     only = "\n".join(line for line in lines if "Pie64" not in line)
     (folder / "bluestacks.conf").write_text(only, encoding="utf-8")
 
     assert bluestacks.instance(None).key == "Tiramisu64"
+    with pytest.raises(SetupError, match="say which instance"):
+        bluestacks.instance("nobody")
 
 
 def test_a_number_is_a_word_of_its_own(folder: Path, bluestacks: BlueStacks) -> None:
@@ -291,6 +293,14 @@ def test_an_android_that_is_still_starting_is_an_error(folder: Path, phone: Inst
 
     with pytest.raises(PhoneError, match="still starting"):
         phone.start_game()
+
+
+def test_an_android_that_takes_no_commands_is_an_error(folder: Path, phone: Instance) -> None:
+    """With the debug bridge off, adb still connects, but gets no answer to anything."""
+    (folder / "deaf").touch()
+
+    with pytest.raises(PhoneError, match="still starting"):
+        phone.screenshot()
 
 
 def test_another_phone_at_the_old_port_is_left_alone(folder: Path, phone: Instance) -> None:

@@ -176,8 +176,8 @@ def test_the_cards_are_tried_until_one_lands(bot: Bot) -> None:
         bot,
         during(0, 9, TURN_ZERO),
         during(9, 10, see(Sign.BATTLE, Sign.SETUP, Sign.MENU)),
-        during(10, 12, TURN_ZERO),
-        during(12, 20, WAITING),
+        during(10, 13, TURN_ZERO),
+        during(13, 20, WAITING),
     )
 
     assert done == {
@@ -212,6 +212,8 @@ def test_it_surrenders_once_the_wait_is_over(bot: Bot) -> None:
         during(156, 227, OUR_TURN),
         during(227, 228, see(Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK)),
         during(228, 229, see(Sign.CONFIRM, Sign.MENU, Sign.CLOCK)),
+        during(229, 232, OUR_TURN),
+        during(232, 233, LOST),
     )
 
     assert done == {
@@ -219,6 +221,7 @@ def test_it_surrenders_once_the_wait_is_over(bot: Bot) -> None:
         226: tap(Sign.MENU),
         227: tap(Sign.SURRENDER),
         228: tap(Sign.CONFIRM),
+        232: tap(Sign.NEXT),
     }
 
 
@@ -274,7 +277,9 @@ def test_our_own_first_turn_says_nothing_of_the_opponent(bot: Bot) -> None:
 
 
 @pytest.mark.parametrize("gap", [NOTHING, see(Sign.OFFLINE), see(Sign.RESUME), Trouble.NO_ANSWER])
-def test_a_turn_that_began_unseen_is_not_timed(bot: Bot, gap: Seen | Trouble) -> None:
+def test_a_turn_that_began_unseen_is_not_timed(
+    bot: Bot, played: list[Match], gap: Seen | Trouble
+) -> None:
     """What looks like a short turn may be the end of a long one."""
     done = tell(
         bot,
@@ -282,9 +287,11 @@ def test_a_turn_that_began_unseen_is_not_timed(bot: Bot, gap: Seen | Trouble) ->
         during(1, 31, gap),
         during(31, 60, THEIR_TURN),
         during(60, 131, OUR_TURN),
+        during(131, 132, EVENT),
     )
 
     assert [now for now, action in done.items() if action == tap(Sign.MENU)] == [130]
+    assert [match.their_turn for match in played] == [None]
 
 
 @pytest.mark.parametrize(
@@ -578,7 +585,7 @@ def test_what_has_closed_is_opened_again(bot: Bot, trouble: Trouble) -> None:
 
 def test_a_game_that_was_just_started_may_not_be_there_yet(bot: Bot) -> None:
     """Android shows its launcher for a few seconds more."""
-    assert min(tell(bot, during(0, 30, Trouble.GAME_CLOSED))) == 15
+    assert min(tell(bot, during(1000, 1030, Trouble.GAME_CLOSED))) == 1015
 
 
 def test_a_game_that_closes_in_the_next_match_is_opened_at_once(bot: Bot) -> None:

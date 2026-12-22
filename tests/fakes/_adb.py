@@ -6,6 +6,7 @@ Stand in for BlueStacks' adb: answers what the real one answers, from files in a
 - ``booting``: exists until that Android has started.
 - ``other``: the same as ``android``, for a phone that isn't the instance's.
 - ``connected``: exists while adb thinks it is connected; it holds the Android it connected to.
+- ``deaf``: exists while Android takes no commands, as with its debug bridge turned off.
 - ``screen.png``: what is on the screen.
 - ``focus``: what is in front; its absence means that the game isn't installed.
 - ``done``: the commands that act on the phone, one per line.
@@ -111,6 +112,9 @@ def main(folder: Path, *arguments: str) -> int:
         case ["-s", _, "exec-out", "screencap", "-p"]:
             sys.stdout.buffer.write((folder / "screen.png").read_bytes())
             go_on(folder, "-")
+        case ["-s", _, "shell", *_] if (folder / "deaf").exists():
+            print("error: closed", file=sys.stderr)
+            return 1
         case ["-s", address, "shell", *command]:
             return shell(folder, phones[address], " ".join(command))
         case _:
