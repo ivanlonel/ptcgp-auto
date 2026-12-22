@@ -348,6 +348,17 @@ def test_an_instance_opens_and_closes(folder: Path, phone: Instance) -> None:
     assert not phone.is_open()
 
 
+def test_a_program_that_cannot_be_started_is_an_error(bluestacks: BlueStacks) -> None:
+    """One the bot can recover from: an update may be replacing the program just then."""
+    gone = replace(bluestacks, adb=("no-adb.exe",), player=("no-player.exe",))
+    phone = gone.instance("Coleção")
+
+    with pytest.raises(PhoneError, match=r"no-adb\.exe can't be started"):
+        phone.screenshot()
+    with pytest.raises(PhoneError, match=r"no-player\.exe can't be started"):
+        phone.open()
+
+
 def test_an_instance_that_never_gets_ready_is_an_error(
     folder: Path, bluestacks: BlueStacks
 ) -> None:
