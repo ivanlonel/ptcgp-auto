@@ -1,0 +1,344 @@
+"""Win the solo step-up battles with the game's own auto-battle. It has no clock and no phone."""
+
+from dataclasses import dataclass, field
+from math import inf
+from typing import TYPE_CHECKING, Final
+
+from pydantic import BaseModel
+
+from ptcgp_auto.bot import REACTION, STUCK, Drag, Result, Stop, Tap, Watch
+from ptcgp_auto.screen import Seen, Sign
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from ptcgp_auto.bot import Action, Trouble
+    from ptcgp_auto.screen import Point
+
+__all__ = ["Battle", "StepUp"]
+
+SCROLL: Final = Drag((600, 1200), (600, 800), 2)
+"""Half a screen. A quicker swipe goes on by itself, and skips some."""
+SCROLLING: Final = 4
+"""How long that takes, until all stands still, in seconds."""
+DECK: Final = (450, 1030)
+"""Where a battle's page shows the deck."""
+TILE: Final = (300, 50)
+"""How far, at most, a deck's tick is right of its tag, and how far above or below it."""
+BATTLE: Final = 1800
+"""How long a battle may take, in seconds: 50 turns of 24, and some more."""
+
+ORDER: Final = (
+    Sign.RETRY,
+    Sign.OK,
+    Sign.RESUME,
+    Sign.OFFLINE,
+    Sign.DECKS,
+    Sign.FIGHT,
+    Sign.NEXT,
+    Sign.CONTINUE,
+    Sign.EMBLEM,
+    Sign.CLOSE,
+    Sign.MANUAL,
+    Sign.MENU,
+    Sign.TITLE,
+    Sign.STEPS,
+    Sign.STEP_UP,
+    Sign.SOLO,
+    Sign.BATTLE_TAB,
+    Sign.BATTLE_MENU,
+)
+"""Which sign to answer first when there are several: what covers the others."""
+SETTLING: Final[Mapping[Sign, float]] = {
+    Sign.OFFLINE: inf,  # goes away by itself
+    Sign.MENU: inf,  # the game is playing
+    Sign.CLOSE: REACTION,  # shows before the rest of its pop-up does
+    Sign.FIGHT: REACTION,  # so may this, before the deck's tag
+    Sign.DECKS: REACTION,  # and this
+    Sign.STEPS: 5,  # after a loss it only flashes by
+    Sign.BATTLE_MENU: 10,  # is all that shows while a page loads
+}
+"""How long to let a sign be before answering it, in seconds, when not at once."""
+
+
+class Battle(BaseModel):
+    """What the log keeps of a solo battle."""
+
+    result: Result
+    """How it ended."""
+    seconds: float | None = None
+    """How long it took, if its end was seen."""
+
+    @property
+    def story(self) -> str:
+        """How it went, in a few words."""
+        return (
+            "never saw the result" if self.seconds is None else f"in {self.seconds / 60:.0f} min"
+        )
+
+
+@dataclass(slots=True)
+class _Scroll:
+    """Goes down a list until nothing moves any more."""
+
+    before: Seen | None = None
+    """What was seen before the last step."""
+
+    def step(self, seen: Seen) -> Drag | None:
+        """
+        Go on.
+
+        :param seen: What is seen.
+        :return: The move, or ``None`` at the end.
+        """
+        if self.before is not None and seen.shows_the_same(self.before):
+            self.before = None
+            return None
+        self.before = seen
+        return SCROLL
+
+
+@dataclass(slots=True)
+class _Choice:
+    """Chooses the deck for the next try."""
+
+    settled: bool = False
+    """Whether the deck that is offered is to play."""
+    lost: bool = False
+    """Whether the deck that is offered has just lost."""
+    again: bool = False
+    """Whether no other came after that one, so that they are looked at from the top again."""
+    passed: bool = False
+    """Whether the chosen deck has been seen, on the way down the decks."""
+    target: Point | None = None
+    """The tag of the deck that was tapped."""
+    scroll: _Scroll = field(default_factory=_Scroll)
+    """The way down the decks."""
+
+    def suits(self, seen: Seen) -> bool:
+        """
+        Tell whether the deck on a battle's page may play.
+
+        :param seen: What is seen.
+        :return: Whether it may.
+        """
+        return self.settled or (not self.lost and Sign.SUITED in seen.signs)
+
+    def open(self) -> Tap:
+        """
+        Open the decks. They always open at the top.
+
+        :return: The tap.
+        """
+        self.passed, self.target, self.scroll = False, None, _Scroll()
+        return Tap(DECK)
+
+    def step(self, seen: Seen) -> Action:
+        """
+        Go on among the decks.
+
+        :param seen: What is seen.
+        :return: What to do.
+        """
+        chosen = seen.signs.get(Sign.CHOSEN)
+        self.passed |= chosen is not None
+        self.target = self.target or self._next(seen, chosen)
+        if self.target is not None and chosen is not None and _on(self.target, chosen):
+            self.settled = True
+        if self.settled:
+            return Tap(seen.signs[Sign.CHOOSE])
+        if self.target is not None:
+            x, y = self.target
+            return Tap((x, y + 60))
+        if step := self.scroll.step(seen):
+            return step
+        # At the end. The one that lost may have others above it, but only the first time.
+        self.settled, self.again = self.again or not self.lost, True
+        return Tap(seen.signs[Sign.CANCEL])
+
+    def _next(self, seen: Seen, chosen: Point | None) -> Point | None:
+        """
+        Find the next deck that may play.
+
+        :param seen: What is seen.
+        :param chosen: The tick of the chosen deck, if it shows.
+        :return: Its tag, if there is one.
+        """
+        tags = seen.places.get(Sign.RECOMMENDED, ())
+        if self.lost and not self.again:
+            if not self.passed:
+                return None
+            if chosen is not None:
+                tags = tuple(tag for tag in tags if _order(tag) > _order(chosen))
+        return next(iter(tags), None)
+
+
+class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
+    """Plays the list of step-up battles until all are won."""
+
+    def __init__(
+        self,
+        report: Callable[[Battle], None],
+        tell: Callable[[str], None],
+        losses: float = inf,
+    ) -> None:
+        """
+        Get ready for the first battle.
+
+        :param report: What to do with a battle once it is over.
+        :param tell: What to do with the reason for stopping.
+        :param losses: After how many losses in a row to stop.
+        """
+        self._report: Final = report
+        self._tell: Final = tell
+        self._losses: Final = losses
+        self._row = 0
+        self._began: float | None = None
+        self._over: float | None = None
+        self._result = Result.UNKNOWN
+        self._choice = _Choice()
+        self._list = _Scroll()
+        self._watch: Final = Watch(STUCK)
+        self._top: tuple[Sign | None, float] = None, 0
+        self._ready = -inf
+
+    def step(self, now: float, seen: Seen | Trouble) -> Action | None:
+        """
+        Decide what to do.
+
+        :param now: The time, in seconds.
+        :param seen: What is seen, or why nothing is.
+        :return: What to do, or ``None`` to wait.
+        """
+        if isinstance(seen, Seen):
+            self._note(now, seen)
+        if restart := self._watch.check(now, seen):
+            return restart
+        if not isinstance(seen, Seen):
+            return None
+        sign = next((sign for sign in ORDER if sign in seen.signs), None)
+        if sign is not self._top[0]:
+            self._top = sign, now
+            self._list = _Scroll()
+        if sign is None or now < self._ready or now - self._top[1] < SETTLING.get(sign, 0):
+            return None
+        action = self._answer(now, sign, seen)
+        if action is not None:
+            self._ready = now + (SCROLLING if isinstance(action, Drag) else REACTION)
+        return action
+
+    def _note(self, now: float, seen: Seen) -> None:
+        """
+        Note what a look says of the battle.
+
+        :param now: The time.
+        :param seen: What is seen.
+        """
+        signs = seen.signs.keys()
+        if signs & {Sign.STEPS, Sign.FIGHT}:
+            self._finish()
+        elif Sign.MENU in signs and self._began is None:
+            self._began = now
+            self._progress(now, BATTLE)
+        elif self._began is not None and self._over is None and signs & {Sign.WON, Sign.LOST}:
+            self._over = now
+            self._result = Result.WON if Sign.WON in signs else Result.LOST
+            self._progress(now, STUCK)
+
+    def _progress(self, now: float, patience: float) -> None:
+        """
+        Note that it goes on.
+
+        :param now: The time.
+        :param patience: How long the next step may take, in seconds.
+        """
+        self._watch.progress, self._watch.patience = now, patience
+        self._watch.relax()
+
+    def _finish(self) -> None:
+        """Report the battle that was going on, if there was one."""
+        if self._began is None:
+            return
+        seconds = None if self._over is None else round(self._over - self._began, 1)
+        result = self._result
+        self._began, self._over, self._result = None, None, Result.UNKNOWN
+        self._watch.patience = STUCK
+        if result is not Result.UNKNOWN:
+            self._row = self._row + 1 if result is Result.LOST else 0
+            self._choice = _Choice(lost=result is Result.LOST)
+        self._report(Battle(result=result, seconds=seconds))
+
+    def _answer(self, now: float, sign: Sign, seen: Seen) -> Action | None:
+        """
+        Answer the sign that matters most.
+
+        :param now: The time.
+        :param sign: The sign.
+        :param seen: What is seen.
+        :return: What to do, or ``None`` to wait.
+        """
+        match sign:
+            case Sign.FIGHT | Sign.STEPS if self._row >= self._losses:
+                self._tell(f"lost {self._row} battles in a row")
+                return Stop()
+            case Sign.FIGHT:
+                return self._fight(seen)
+            case Sign.DECKS:
+                return self._choice.step(seen)
+            case Sign.STEPS:
+                return self._climb(seen)
+            case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
+                return None
+            case _:
+                return Tap(seen.signs[sign])
+
+    def _fight(self, seen: Seen) -> Tap | None:
+        """
+        Start the battle, once the deck is right and the game will play it.
+
+        :param seen: What is seen.
+        :return: The tap that brings it closer, if there is one.
+        """
+        if not self._choice.suits(seen):
+            return self._choice.open()
+        sign = Sign.FIGHT if Sign.AUTO_ON in seen.signs else Sign.AUTO_OFF
+        return Tap(seen.signs[sign]) if sign in seen.signs else None
+
+    def _climb(self, seen: Seen) -> Action:
+        """
+        Go to the open battle.
+
+        :param seen: What is seen of the list.
+        :return: What to do.
+        """
+        if Sign.OPEN in seen.signs:
+            return Tap((SCROLL.start[0], seen.signs[Sign.OPEN][1] - 100))
+        if step := self._list.step(seen):
+            return step
+        if Sign.DONE in seen.signs:
+            self._tell("all battles are won")
+            return Stop()
+        return Tap(seen.signs[Sign.BATTLE_MENU])  # and back, to its top
+
+
+def _order(point: Point) -> int:
+    """
+    Tell how far on a place is in reading order.
+
+    :param point: The place.
+    :return: A number that grows from deck to deck, though a row isn't quite level.
+    """
+    x, y = point
+    return x + 4 * y
+
+
+def _on(tag: Point, tick: Point) -> bool:
+    """
+    Tell whether a tag and a tick are on the same deck, on its upper corners.
+
+    :param tag: The tag.
+    :param tick: The tick.
+    :return: Whether they are.
+    """
+    (x, y), (tick_x, tick_y), (width, height) = tag, tick, TILE
+    return 0 < tick_x - x < width and abs(tick_y - y) < height

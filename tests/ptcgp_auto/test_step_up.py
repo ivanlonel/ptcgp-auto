@@ -1,0 +1,248 @@
+"""Tests for playing the solo step-up battles: which battle, which deck, and when to stop."""
+
+from typing import TYPE_CHECKING, Final
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from ptcgp_auto.bot import Drag, Restart, Result, Stop, Tap
+from ptcgp_auto.screen import Seen, Sign
+from ptcgp_auto.step_up import Battle, StepUp
+from tests.ptcgp_auto._game import AT, see
+from tests.ptcgp_auto._solo import SoloGame
+
+if TYPE_CHECKING:
+    from ptcgp_auto.bot import Action
+
+UNTAGGED: Final = [False] * 5
+
+
+def play(game: SoloGame, losses: float = float("inf"), limit: int = 40_000) -> list[str]:
+    """
+    Let the bot play the game until it stops.
+
+    :param game: The game.
+    :param losses: After how many losses in a row it stops.
+    :param limit: How long it may take, in seconds.
+    :return: What it told, with each battle by its result.
+    """
+    told: list[str] = []
+    bot = StepUp(lambda battle: told.append(battle.result), told.append, losses)
+    now = 0
+    while (action := bot.step(now, game.look(now))) != Stop():
+        assert now < limit, f"it never came to an end: {told}"
+        game.take(now, action)
+        now += 1
+    return told
+
+
+@pytest.fixture(name="bot")
+def bot_fixture() -> StepUp:
+    """
+    Make a bot that tells nobody anything.
+
+    :return: The bot.
+    """
+    return StepUp(lambda _: None, lambda _: None)
+
+
+@pytest.mark.parametrize("page", ["title", "home", "battle menu", "solo menu", "list", "page"])
+def test_it_wins_the_whole_list_from_anywhere(page: str) -> None:
+    """The user can start it on any screen, and it ends by itself."""
+    game = SoloGame(12, [True], page=page)
+
+    assert play(game) == ["won"] * 12 + ["all battles are won"]
+    assert [battle for battle, _ in game.played] == list(range(12))
+
+
+def test_a_list_that_is_already_won_is_left_alone() -> None:
+    """Nothing is played again: there is no reward for it."""
+    game = SoloGame(12, [True])
+    game.won = 12
+
+    assert play(game) == ["all battles are won"]
+    assert not game.played
+
+
+def test_a_list_that_has_not_loaded_is_not_won(bot: StepUp) -> None:
+    """The game shows its title before the battles, and that must not end the bot."""
+    loading = see(Sign.STEPS, Sign.BATTLE_MENU)
+
+    done = [bot.step(now, loading) for now in range(60)]
+
+    assert Stop() not in done
+
+
+def test_the_list_is_searched_again_from_its_top(bot: StepUp) -> None:
+    """Whoever started the bot may have scrolled past the open battle."""
+    locked = see(Sign.STEPS, Sign.BATTLE_MENU)
+
+    done = [bot.step(now, locked) for now in range(30)]
+
+    assert Tap(AT[Sign.BATTLE_MENU]) in done
+
+
+def test_the_list_is_left_alone_while_it_only_flashes_by(bot: StepUp) -> None:
+    """After a loss the game opens the battle's page by itself, a few seconds later."""
+    seen = Seen({Sign.STEPS: (450, 91), Sign.OPEN: (793, 882)}, places={Sign.OPEN: ((793, 882),)})
+
+    assert [bot.step(now, seen) for now in range(5)] == [None] * 5
+    assert bot.step(5, seen) == Tap((600, 782))
+
+
+@pytest.mark.parametrize(
+    ("tagged", "deck"),
+    [
+        ([True, True, True], 2),
+        ([False, True, False, True, False], 1),
+        ([False] * 20 + [True, False], 20),
+        (UNTAGGED, 4),
+    ],
+    ids=["the offered one", "the first with the tag", "one far down", "none has the tag"],
+)
+def test_the_deck_is_one_the_game_recommends(tagged: list[bool], deck: int) -> None:
+    """The offered one if it can be, and it is also kept when there is no better one."""
+    game = SoloGame(1, tagged)
+
+    play(game)
+
+    assert game.played == [(0, deck)]
+
+
+def test_after_a_loss_the_next_recommended_deck_plays() -> None:
+    """After the last comes the first again, until the battle is won."""
+    tagged = [False] * 27
+    for deck in (2, 3, 4, 19):
+        tagged[deck] = True
+    game = SoloGame(2, tagged, losses=range(5))
+
+    assert play(game) == ["lost"] * 5 + ["won"] * 2 + ["all battles are won"]
+    assert game.played == [(0, 2), (0, 3), (0, 4), (0, 19), (0, 2), (0, 3), (1, 3)]
+
+
+@pytest.mark.parametrize("tagged", [UNTAGGED, [False, False, True, False]])
+def test_after_a_loss_the_same_deck_plays_if_there_is_no_other(tagged: list[bool]) -> None:
+    """Luck may win the next one."""
+    game = SoloGame(1, tagged, losses=[0, 1])
+
+    assert play(game)[-1] == "all battles are won"
+    assert len({deck for _, deck in game.played}) == 1
+
+
+@pytest.mark.parametrize(
+    ("lost", "told"),
+    [
+        ([0, 1, 2], ["lost", "lost", "lost", "lost 3 battles in a row"]),
+        ([0, 1, 3, 4], ["lost", "lost", "won", "lost", "lost", "won", "all battles are won"]),
+    ],
+)
+def test_it_can_stop_after_losses_in_a_row(lost: list[int], told: list[str]) -> None:
+    """A win in between starts the count over."""
+    assert play(SoloGame(2, [True, True], losses=lost), losses=3) == told
+
+
+def test_a_battle_without_the_auto_battle_gets_it() -> None:
+    """The user may have started it by hand, or a crash may have switched it off."""
+    game = SoloGame(1, [True], page="battle")
+    game.ends = 100
+    game.played.append((0, 0))
+
+    assert play(game) == ["won", "all battles are won"]
+
+
+@pytest.mark.parametrize("sign", [Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.RETRY, Sign.OK])
+def test_a_button_in_the_way_is_tapped(bot: StepUp, sign: Sign) -> None:
+    """Whatever covers the way to the next battle goes away."""
+    assert bot.step(0, see(sign)) == Tap(AT[sign])
+
+
+def test_an_error_is_answered_ever_more_slowly(bot: StepUp) -> None:
+    """The connection may be gone for a while."""
+    done = [now for now in range(60) if bot.step(now, see(Sign.RETRY))]
+
+    assert done == [0, 5, 15, 35]
+
+
+def test_a_pop_up_is_closed_but_not_the_battles_page(bot: StepUp) -> None:
+    """Both have the same ✕."""
+    page = see(Sign.FIGHT, Sign.AUTO_ON, Sign.SUITED, Sign.CLOSE)
+
+    assert [bot.step(now, see(Sign.CLOSE)) for now in range(3)] == [
+        None,
+        None,
+        Tap(AT[Sign.CLOSE]),
+    ]
+    assert [bot.step(now, page) for now in range(10, 13)] == [None, None, Tap(AT[Sign.FIGHT])]
+
+
+def test_a_battle_may_take_its_time(bot: StepUp) -> None:
+    """50 turns take 20 minutes, and nothing in them tells the bot that it goes on."""
+    battle = see(Sign.MENU)
+
+    done = [now for now in range(2000) if bot.step(now, battle) is not None]
+
+    assert done == [1800]
+
+
+def test_a_menu_that_leads_nowhere_is_noticed_much_sooner(bot: StepUp) -> None:
+    """Six minutes are plenty outside a battle."""
+    done = [bot.step(now, see(Sign.OFFLINE)) for now in range(400)]
+
+    assert [now for now, action in enumerate(done) if action] == [360]
+    assert isinstance(done[360], Restart)
+
+
+def test_a_battle_says_how_long_it_took() -> None:
+    """The user sees it on the screen, and the log has the seconds."""
+    battles: list[Battle] = []
+    bot = StepUp(battles.append, lambda _: None)
+    for now, signs in [(10, [Sign.MENU]), (238, [Sign.WON]), (260, [Sign.STEPS])]:
+        bot.step(now, see(*signs))
+
+    assert battles == [Battle(result=Result.WON, seconds=228)]
+    assert battles[0].story == "in 4 min"
+
+
+def test_the_result_of_a_battle_it_never_saw_is_not_counted(bot: StepUp) -> None:
+    """It belongs to whoever played it."""
+    battles: list[Battle] = []
+    bot = StepUp(battles.append, lambda _: None)
+    for now, sign in enumerate([Sign.LOST, Sign.NEXT, Sign.FIGHT]):
+        bot.step(now, see(sign))
+
+    assert not battles
+
+
+def test_a_scroll_is_slow(bot: StepUp) -> None:
+    """A quick swipe goes on by itself, past battles that would never be seen."""
+    done: list[Action | None] = [
+        bot.step(now, see(Sign.STEPS, Sign.BATTLE_MENU)) for now in range(10)
+    ]
+
+    assert [now for now, action in enumerate(done) if action] == [5, 9]
+    assert done[5] == Drag((600, 1200), (600, 800), 2)
+
+
+@given(
+    battles=st.integers(1, 12),
+    tagged=st.lists(st.booleans(), min_size=1, max_size=30),
+    losses=st.sets(st.integers(0, 8), max_size=5),
+    closes=st.sets(st.integers(1, 3000), max_size=4),
+)
+def test_every_battle_is_won_in_the_end(
+    battles: int, tagged: list[bool], losses: set[int], closes: set[int]
+) -> None:
+    """Whatever decks there are, whichever battles are lost, and whenever the game closes."""
+    game = SoloGame(battles, tagged, losses, closes)
+
+    told = play(game)
+
+    assert told[-1] == "all battles are won"
+    assert game.won == battles
+    assert told[:-1].count("won") <= battles
+    assert told[:-1].count("lost") <= len(losses)
+    if any(tagged):
+        assert all(tagged[deck] for _, deck in game.played)
+    if not closes:
+        assert told.count("won") == battles
