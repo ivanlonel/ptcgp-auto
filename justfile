@@ -45,7 +45,7 @@ format:
 [group("qa")]
 lint:
     uv run ruff check
-    uv run pylint src tests
+    uv run pylint src tests scripts
 
 # Run the type checkers: ty, mypy
 [group("qa")]

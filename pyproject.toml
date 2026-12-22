@@ -107,6 +107,10 @@ lint.ignore = [
 lint.per-file-ignores."docs/conf.py" = [
   "INP001", # Sphinx loads conf.py by path, not as part of a package
 ]
+lint.per-file-ignores."scripts/*.py" = [
+  "INP001", # Scripts are run by path, not imported
+  "T201",   # A script run by hand reports what it did by printing
+]
 lint.per-file-ignores."tests/**/*.py" = [
   "PLR2004", # Magic values are OK in tests
   "S101",    # assert is a first class citizen in pytest tests
