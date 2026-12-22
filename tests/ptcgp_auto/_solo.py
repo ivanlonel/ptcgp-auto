@@ -1,6 +1,7 @@
-"""Stand in for the game's solo battles: their list, the decks, and battles it plays by itself."""
+"""Stand in for the game's solo battles: their lists, the decks, and battles it plays by itself."""
 
-from typing import TYPE_CHECKING, Final
+from dataclasses import replace
+from typing import TYPE_CHECKING, ClassVar, Final, override
 
 import pytest
 
@@ -15,13 +16,13 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action
     from ptcgp_auto.screen import Point
 
-__all__ = ["SoloGame"]
+__all__ = ["RandomGame", "SoloGame"]
 
 MENUS: Final = {
     "title": [Sign.TITLE],
     "home": [Sign.BATTLE_TAB],
     "battle menu": [Sign.VERSUS, Sign.SOLO, Sign.BATTLE_MENU],
-    "solo menu": [Sign.STEP_UP, Sign.BATTLE_MENU],
+    "solo menu": [Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU],
     "interrupted": [Sign.RESUME_SOLO],
     "splash": [Sign.CONTINUE],
 }
@@ -30,7 +31,6 @@ LEADS: Final = {
     Sign.BATTLE_TAB: ("battle menu", 1),
     Sign.BATTLE_MENU: ("battle menu", 1),
     Sign.SOLO: ("solo menu", 1),
-    Sign.STEP_UP: ("list", 1),
     Sign.CONTINUE: ("rewards", 1),
     Sign.CANCEL: ("page", 1),
     Sign.CLOSE: ("list", 1),
@@ -40,10 +40,15 @@ ROW: Final = 600
 """How far one row of decks is below the other, in pixels."""
 CARD: Final = 334
 """How far one battle is below the other."""
+LEVELS: Final = ((3,), (3, 5), (3, 5, 10, 15), (10, 20, 30, 40, 50))
+"""How many points each reward of a level of random battles takes."""
 
 
 class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing that happens in it
     """The game, from any page of its menus until every battle of the list is won."""
+
+    TITLES: ClassVar[Mapping[str, Sign]] = {"list": Sign.STEPS, "other list": Sign.RANDOMS}
+    BUTTONS: ClassVar[Mapping[Sign, str]] = {Sign.STEP_UP: "list", Sign.RANDOM: "other list"}
 
     def __init__(
         self,
@@ -67,7 +72,8 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.page, self.shows, self.scroll = page, 0, 0
         self.deck = self.marked = len(tagged) - 1
         self.won, self.auto, self.ends, self.left = 0, False, -1, 0
-        self.victory, self.opened, self.deaf = False, 0, 0
+        self.victory, self.opened, self.deaf, self.numb = False, 0, 0, 0
+        self.card = 0
         self.played: list[tuple[int, int]] = []
         """The battle and the deck of each one that was played, both counted from 0."""
         self.shown: list[bool] = []
@@ -95,12 +101,16 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         """
         match self.page:
             case "list" | "list flashing by":
-                return self.scrolled([Sign.STEPS, Sign.BATTLE_MENU], self.cards())
+                return self.scrolled([self.TITLES["list"], Sign.BATTLE_MENU], self.cards())
+            case "other list":
+                signs = [self.TITLES["other list"], Sign.BATTLE_MENU]
             case "decks":
-                return self.scrolled([Sign.DECKS, Sign.CANCEL, Sign.CHOOSE], self.tiles())
+                seen = self.scrolled([Sign.DECKS, Sign.CANCEL, Sign.CHOOSE], self.tiles())
+                return replace(seen, decks=self.numbers())
             case "page":
                 signs = [Sign.FIGHT, Sign.CLOSE, Sign.AUTO_ON if self.auto else Sign.AUTO_OFF]
                 signs += [Sign.SUITED] if self.tagged[self.deck] else []
+                return replace(see(*signs), decks={self.deck + 1: (358, 870)})
             case "battle":
                 signs = [Sign.MENU] if self.auto else [Sign.MENU, Sign.MANUAL]
             case "rewards":
@@ -152,6 +162,18 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             Sign.RECOMMENDED: [(x, y) for x, y in tags if 331 <= y <= 1227],
             Sign.CHOSEN: [(x + 419, y + 12)] if 336 <= y + 12 <= 1302 else [],
         }
+
+    def numbers(self) -> dict[int, Point]:
+        """
+        Lay the decks' numbers out.
+
+        :return: Where the numbers show that can be read whole.
+        """
+        spots = {
+            slot: (429 * (slot % 2) + 115, 419 + ROW * (slot // 2) - self.scroll)
+            for slot in range(1, len(self.tagged) + 1)
+        }
+        return {number: (x, y) for number, (x, y) in spots.items() if 362 <= y <= 1276}
 
     def pass_time(self, now: int) -> None:
         """
@@ -211,23 +233,12 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :param sign: The sign it is on, if it is on one that stays where it is.
         :param point: Where it is.
         """
-        x, y = point
         match self.page, sign:
-            case "list", None:
-                card = (y + self.scroll - 636) // CARD
-                assert card <= self.won, "that battle is locked"
-                assert 600 <= y <= 1330, "something covers that place"
-                self.page, self.auto, self.shows = "page", False, now + 1
-            case "page", None:
-                assert 820 <= y <= 1240, "the deck isn't there"
-                self.opened += 1
-                self.page, self.scroll, self.marked = "decks", 0, self.deck
-            case "decks", None:
-                assert 318 <= y <= 1320, "something covers that place"
-                self.marked = 2 * ((y + self.scroll - 350) // ROW) + x // 450 - 1
+            case _, None:
+                self.touch(now, point)
             case "page", Sign.FIGHT:
                 assert self.auto, "nobody would play it"
-                self.played.append((self.won, self.deck))
+                self.played.append((self.card, self.deck))
                 self.page, self.shows, self.ends = "battle", now + 13, now + 200
             case "page", Sign.AUTO_OFF:
                 self.auto = True
@@ -242,10 +253,102 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             case "rewards", Sign.NEXT:
                 self.shown.append(self.victory)
                 self.shows = now + 1
-                self.page = "list" if self.victory else "list flashing by"
-                self.scroll = CARD * self.won if self.victory and self.won < self.battles else 0
+                self.leave_result()
+            case _, Sign() if sign in self.BUTTONS:
+                self.page, self.shows, self.scroll = self.BUTTONS[sign], now + 1, 0
             case _, Sign() if sign in LEADS:
                 self.page, wait = LEADS[sign]
                 self.shows, self.scroll = now + wait, 0
             case _:
                 pytest.fail(f"{sign} is of no use on the {self.page}")
+
+    def touch(self, now: int, point: Point) -> None:
+        """
+        Take a tap on something that scrolls, or on the deck of a battle's page.
+
+        :param now: The time.
+        :param point: Where it is.
+        """
+        x, y = point
+        match self.page:
+            case "list":
+                self.card = (y + self.scroll - 636) // CARD
+                assert self.card <= self.won, "that battle is locked"
+                assert 600 <= y <= 1330, "something covers that place"
+                self.page, self.auto, self.shows = "page", False, now + 1
+            case "page":
+                assert 820 <= y <= 1240, "the deck isn't there"
+                self.opened += 1
+                self.page, self.scroll, self.marked = "decks", 0, self.deck
+            case "decks":
+                assert 318 <= y <= 1320, "something covers that place"
+                if self.numb:
+                    self.numb -= 1
+                else:
+                    self.marked = 2 * ((y + self.scroll - 350) // ROW) + x // 450 - 1
+            case _:
+                pytest.fail(f"nothing is at {point} on the {self.page}")
+
+    def leave_result(self) -> None:
+        """Go where the game goes after a battle."""
+        self.page = "list" if self.victory else "list flashing by"
+        self.scroll = CARD * self.won if self.victory and self.won < self.battles else 0
+
+
+class RandomGame(SoloGame):
+    """The game's random battles, until every level has paid all its rewards."""
+
+    TITLES: ClassVar[Mapping[str, Sign]] = {"list": Sign.RANDOMS, "other list": Sign.STEPS}
+    BUTTONS: ClassVar[Mapping[Sign, str]] = {Sign.STEP_UP: "other list", Sign.RANDOM: "list"}
+
+    def __init__(
+        self,
+        decks: int = 3,
+        losses: Iterable[int] = (),
+        closes: AbstractSet[int] = frozenset(),
+        page: str = "title",
+        lost_points: int = 1,
+    ) -> None:
+        """
+        Open the game.
+
+        :param decks: How many decks the player has. The game recommends none.
+        :param losses: Which battles are lost, counted from 0 as they are played.
+        :param closes: When the game closes by itself.
+        :param page: What it shows first.
+        :param lost_points: How many points the player still gets in a lost battle.
+        """
+        super().__init__(len(LEVELS), [False] * decks, losses, closes, page)
+        self.lost_points = lost_points
+        self.won = len(LEVELS)  # so that none is locked
+        self.points, self.first = [0] * len(LEVELS), [False] * len(LEVELS)
+
+    def finished(self, level: int) -> bool:
+        """
+        Tell whether a level has paid all its rewards.
+
+        :param level: The level, counted from 0.
+        :return: Whether it has.
+        """
+        return self.first[level] and self.points[level] >= LEVELS[level][-1]
+
+    @override
+    def cards(self) -> dict[Sign, list[Point]]:
+        tops = [636 - self.scroll + CARD * level for level in range(len(LEVELS))]
+        flags = [(405, top + 239) for level, top in enumerate(tops) if not self.finished(level)]
+        ticks = [(776, top + 233) for top, first in zip(tops, self.first, strict=True) if first]
+        return {
+            Sign.DONE: [(x, y) for x, y in ticks if 649 <= y <= 1431],
+            Sign.UNFINISHED: [(x, y) for x, y in flags if 660 <= y <= 1318],
+        }
+
+    @override
+    def end(self, *, won: bool) -> None:
+        super().end(won=won)
+        self.won = len(LEVELS)
+        self.points[self.card] += 3 if won else self.lost_points
+        self.first[self.card] |= won
+
+    @override
+    def leave_result(self) -> None:
+        self.page, self.scroll = "list flashing by", 0
