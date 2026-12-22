@@ -23,3 +23,7 @@ until = [858, 1480]
 
 [menu] # the ☰ of a match
 at = [42, 1297]
+
+[unfinished] # the flag beside a random level's counter; higher up, the level's tick may be cut off
+at = [377, 643]
+until = [433, 1335]

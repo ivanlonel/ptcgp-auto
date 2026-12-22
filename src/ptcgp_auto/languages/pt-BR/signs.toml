@@ -57,6 +57,12 @@ at = [400, 1090]
 at = [758, 700]
 until = [828, 1400]
 
+[random] # "Batalha Aleatória", on the page of the solo battles
+at = [110, 1230]
+
+[randoms] # "Batalhas Aleatórias", above their list; what follows depends on the expansion
+at = [254, 68]
+
 [recommended] # "Recomendado", on the corner of a deck
 at = [60, 318]
 until = [700, 1240]

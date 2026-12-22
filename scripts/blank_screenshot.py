@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ptcgp_auto.screen import HEALTH_BARS, Reader, Sign, decode, encode
+from ptcgp_auto.screen import COUNTERS, HEALTH_BARS, Reader, Sign, decode, encode
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -36,8 +36,12 @@ def areas(seen: Seen, pictures: Mapping[Sign, Picture]) -> Iterator[tuple[slice,
         for x, y in points:
             top, left = y - height // 2, x - width // 2
             yield np.s_[top : top + height, left : left + width]
+    for x, y in seen.decks.values():
+        yield np.s_[y - 50 : y + 50, x - 70 : x + 70]
     if Sign.CLOCK in seen.signs:
         yield from HEALTH_BARS
+    if Sign.RANDOMS in seen.signs:
+        yield COUNTERS
 
 
 def blank(source: str, target: str, language: str = "pt-BR") -> None:
