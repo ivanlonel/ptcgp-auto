@@ -19,6 +19,8 @@ __all__ = ["Battle", "StepUp"]
 
 SCROLL: Final = Drag((600, 1200), (600, 800), 2)
 """Half a screen. A quicker swipe goes on by itself, and skips some."""
+STILL: Final = 3
+"""How many scrolls in a row have to change nothing at the end of a list: one can get lost."""
 SCROLLING: Final = 4
 """How long that takes, until all stands still, in seconds."""
 DECK: Final = (450, 1030)
@@ -84,6 +86,8 @@ class _Scroll:
 
     before: Seen | None = None
     """What was seen before the last step."""
+    still: int = 0
+    """How many steps in a row have changed nothing."""
 
     def step(self, seen: Seen) -> Drag | None:
         """
@@ -92,11 +96,9 @@ class _Scroll:
         :param seen: What is seen.
         :return: The move, or ``None`` at the end.
         """
-        if self.before is not None and seen.shows_the_same(self.before):
-            self.before = None
-            return None
-        self.before = seen
-        return SCROLL
+        same = self.before is not None and seen.shows_the_same(self.before)
+        self.before, self.still = seen, self.still + 1 if same else 0
+        return None if self.still >= STILL else SCROLL
 
 
 @dataclass(slots=True)
@@ -134,12 +136,12 @@ class _Choice:
         self.passed, self.target, self.scroll = False, None, _Scroll()
         return Tap(DECK)
 
-    def step(self, seen: Seen) -> Action:
+    def step(self, seen: Seen) -> Action | None:
         """
         Go on among the decks.
 
         :param seen: What is seen.
-        :return: What to do.
+        :return: What to do, or ``None`` to wait.
         """
         chosen = seen.signs.get(Sign.CHOSEN)
         self.passed |= chosen is not None
@@ -147,11 +149,11 @@ class _Choice:
         if self.target is not None and chosen is not None and _on(self.target, chosen):
             self.settled = True
         if self.settled:
-            return Tap(seen.signs[Sign.CHOOSE])
+            return _tap(seen, Sign.CHOOSE)
         if self.target is not None:
             x, y = self.target
             return Tap((x, y + 60))
-        if step := self.scroll.step(seen):
+        if (step := self.scroll.step(seen)) or Sign.CANCEL not in seen.signs:
             return step
         # At the end. The one that lost may have others above it, but only the first time.
         self.settled, self.again = self.again or not self.lost, True
@@ -194,6 +196,7 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         self._tell: Final = tell
         self._losses: Final = losses
         self._row = 0
+        self._opened = False
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
@@ -214,13 +217,15 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         if isinstance(seen, Seen):
             self._note(now, seen)
         if restart := self._watch.check(now, seen):
+            self._watch.patience = STUCK
             return restart
         if not isinstance(seen, Seen):
+            self._top = None, now
             return None
         sign = next((sign for sign in ORDER if sign in seen.signs), None)
         if sign is not self._top[0]:
             self._top = sign, now
-            self._list = _Scroll()
+            self._list, self._choice.scroll = _Scroll(), _Scroll()
         if sign is None or now < self._ready or now - self._top[1] < SETTLING.get(sign, 0):
             return None
         action = self._answer(now, sign, seen)
@@ -238,22 +243,24 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         signs = seen.signs.keys()
         if signs & {Sign.STEPS, Sign.FIGHT}:
             self._finish()
-        elif Sign.MENU in signs and self._began is None:
-            self._began = now
-            self._progress(now, BATTLE)
+        elif Sign.MENU in signs:
+            self._watch.patience = BATTLE
+            if self._began is None:
+                self._began = now
+                self._progress(now)
         elif self._began is not None and self._over is None and signs & {Sign.WON, Sign.LOST}:
             self._over = now
             self._result = Result.WON if Sign.WON in signs else Result.LOST
-            self._progress(now, STUCK)
+            self._watch.patience = STUCK
+            self._progress(now)
 
-    def _progress(self, now: float, patience: float) -> None:
+    def _progress(self, now: float) -> None:
         """
         Note that it goes on.
 
         :param now: The time.
-        :param patience: How long the next step may take, in seconds.
         """
-        self._watch.progress, self._watch.patience = now, patience
+        self._watch.progress = now
         self._watch.relax()
 
     def _finish(self) -> None:
@@ -266,7 +273,8 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         self._watch.patience = STUCK
         if result is not Result.UNKNOWN:
             self._row = self._row + 1 if result is Result.LOST else 0
-            self._choice = _Choice(lost=result is Result.LOST)
+        self._opened &= result is not Result.WON
+        self._choice = _Choice(lost=result is Result.LOST)
         self._report(Battle(result=result, seconds=seconds))
 
     def _answer(self, now: float, sign: Sign, seen: Seen) -> Action | None:
@@ -291,7 +299,7 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
             case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
                 return None
             case _:
-                return Tap(seen.signs[sign])
+                return _tap(seen, sign)
 
     def _fight(self, seen: Seen) -> Tap | None:
         """
@@ -300,26 +308,39 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         :param seen: What is seen.
         :return: The tap that brings it closer, if there is one.
         """
+        if not self._opened:
+            return _tap(seen, Sign.CLOSE)  # the user may have left the page of a won one open
         if not self._choice.suits(seen):
             return self._choice.open()
-        sign = Sign.FIGHT if Sign.AUTO_ON in seen.signs else Sign.AUTO_OFF
-        return Tap(seen.signs[sign]) if sign in seen.signs else None
+        return _tap(seen, Sign.FIGHT if Sign.AUTO_ON in seen.signs else Sign.AUTO_OFF)
 
-    def _climb(self, seen: Seen) -> Action:
+    def _climb(self, seen: Seen) -> Action | None:
         """
         Go to the open battle.
 
         :param seen: What is seen of the list.
-        :return: What to do.
+        :return: What to do, or ``None`` to wait.
         """
         if Sign.OPEN in seen.signs:
+            self._opened = True
             return Tap((SCROLL.start[0], seen.signs[Sign.OPEN][1] - 100))
         if step := self._list.step(seen):
             return step
         if Sign.DONE in seen.signs:
             self._tell("all battles are won")
             return Stop()
-        return Tap(seen.signs[Sign.BATTLE_MENU])  # and back, to its top
+        return _tap(seen, Sign.BATTLE_MENU)  # and back, to its top
+
+
+def _tap(seen: Seen, sign: Sign) -> Tap | None:
+    """
+    Tap a sign.
+
+    :param seen: What is seen.
+    :param sign: The sign.
+    :return: The tap, or ``None`` while the sign doesn't show.
+    """
+    return Tap(seen.signs[sign]) if sign in seen.signs else None
 
 
 def _order(point: Point) -> int:

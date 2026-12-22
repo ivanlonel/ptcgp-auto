@@ -80,15 +80,19 @@ list is won. A battle is done once it is won: its tasks, which pay shop tickets,
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | The battle menu, or its *Solo* page | Goes on to the list                                                           |
 | The list                            | Scrolls down to the open battle and taps it. At the end without one, it stops |
+| A battle's page it didn't open      | Closes it: that battle may be won already                                     |
 | A battle's page                     | Chooses the deck, switches *Auto* on, and taps *Batalhar!* once it is on      |
 | A battle with *Auto* off            | Switches it on                                                                |
 | The result's pages                  | Taps through them                                                             |
 
-Whatever goes wrong is handled as in online matches.
+Whatever goes wrong is handled as in online matches. After a crash in a battle, the bot goes on with
+it, and switches *Auto* on again.
 
 An open battle shows its rewards in full colour. A locked one shows them pale, and a won one not at
-all. After a win the game shows the list again, and after a loss the page of the same battle, by
-itself.
+all. If the end of the list shows no won battle either, the list hasn't loaded, or the user had
+scrolled past the open one: the bot opens it again, from the top.
+
+After a win the game shows the list again, and after a loss the page of the same battle, by itself.
 
 **The deck.** The game tags some of the player's decks as *Recomendado* against each opponent. The
 bot keeps the deck the page offers if it has the tag, and otherwise takes the first one that does.
@@ -133,8 +137,9 @@ known by its logo.
 
 The step-up battles and the decks scroll, so their signs are looked for wherever they can be. The bot
 scrolls by about half a screen at a time, slowly, because a quick swipe would skip some. It is at the
-end when nothing moves any more. It taps the battle beside the reward it found and the deck below
-the tag, and opens the decks by tapping the place of the deck on a battle's page.
+end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
+reward it found and the deck below the tag, and opens the decks by tapping the place of the deck on a
+battle's page.
 
 An opponent's Pokémon on the bench shows by its health bar, which is green while it is whole. That
 needs no picture, so it works for any card.
