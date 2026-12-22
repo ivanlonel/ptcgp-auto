@@ -1,6 +1,7 @@
 """Tests for the command line."""
 
 import json
+from dataclasses import replace
 from functools import partial
 from itertools import count, pairwise
 from pathlib import Path
@@ -30,6 +31,8 @@ if TYPE_CHECKING:
 SCREENS: Final = Path(__file__).with_name("screens") / "pt-BR"
 ACTIVE: Final = (450, 935)
 """Where a card is dropped to become the Active Pokémon."""
+DECK_6: Final = (114, 1080)
+"""Where the number 6 is on the screen ``decks_middle``."""
 
 
 @pytest.fixture(name="run")
@@ -178,6 +181,88 @@ def test_it_wins_the_step_up_battles_until_none_is_left(
     assert not phone.is_open()
     (line,) = (folder / "ptcgp-auto" / "matches.jsonl").read_text(encoding="utf-8").splitlines()
     assert json.loads(line).keys() == {"time", "instance", "result", "seconds"}
+
+
+def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
+    phone: Instance, run: Run, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It takes the deck asked for, and looks through the whole list before it ends."""
+    clock = count()
+    monkeypatch.setattr(
+        "ptcgp_auto.runner.time",
+        SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
+    )
+    tell(
+        folder,
+        ("solo_menu", Sign.RANDOM),
+        ("randoms", (600, 1109)),
+        ("fight", (450, 1030)),
+        ("decks_middle", DECK_6),
+        ("decks_middle", Sign.CHOOSE),
+        ("fight_auto", Sign.FIGHT),
+        ("battle_auto", None),
+        ("won", Sign.CONTINUE),
+        ("won_next", Sign.NEXT),
+        ("fight_auto", Sign.CLOSE),
+        ("randoms_finished", Sign.BATTLE_MENU),
+        ("battle_menu", Sign.SOLO),
+        ("solo_menu", Sign.RANDOM),
+        ("randoms_finished", None),
+    )
+
+    code, lines, errors = run("random", "coleção", "--deck", "6")
+
+    assert not errors
+    assert lines == [
+        f"{phone.name}, random battles, deck 6, until all rewards are won",
+        "#1 won   in 0 min",
+        "all rewards are won",
+        "1 battle in 0 min: 1 won",
+    ]
+    assert code == 0
+
+
+@pytest.mark.parametrize(
+    ("arguments", "intro"),
+    [
+        (["step-up", "cole"], "step-up battles, until all are won"),
+        (["step-up", "cole", "--deck", "12"], "step-up battles, deck 12, until all are won"),
+        (["random", "cole"], "random battles, until all rewards are won"),
+        (
+            ["random", "cole", "--losses", "4"],
+            "random battles, until all rewards are won or 4 in a row are lost",
+        ),
+    ],
+)
+def test_it_says_how_it_will_play_solo_battles(
+    run: Run, phone: Instance, monkeypatch: pytest.MonkeyPatch, arguments: list[str], intro: str
+) -> None:
+    """The user can check what they asked for."""
+    monkeypatch.setattr("ptcgp_auto.cli.play", lambda *_: None)
+
+    code, lines, _ = run(*arguments)
+
+    assert lines == [f"{phone.name}, {intro}", "0 battles in 0 min"]
+    assert code == 0
+
+
+@pytest.mark.parametrize("command", ["step-up", "random"])
+def test_a_deck_that_does_not_exist_is_told(
+    run: Run, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """Instead of playing with another."""
+    decks = replace(see(Sign.DECKS, Sign.CANCEL), decks={1: (544, 419)})
+
+    def no_such_deck(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
+        now = 0
+        while decide(now, decks) != Stop():
+            now += 1
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", no_such_deck)
+
+    _, lines, _ = run(command, "cole", "--deck", "31")
+
+    assert lines[1:] == ["there is no deck 31", "0 battles in 0 min"]
 
 
 def test_it_stops_after_the_losses_in_a_row_asked_for(
@@ -341,9 +426,11 @@ def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str
     assert code != 0
 
 
-def test_no_losses_at_all_cannot_be_asked_for(run: Run) -> None:
-    """It would stop before the first battle."""
-    code, lines, errors = run("step-up", "cole", "--losses", "0")
+@pytest.mark.parametrize("option", ["--losses", "--deck"])
+@pytest.mark.parametrize("command", ["step-up", "random"])
+def test_none_at_all_cannot_be_asked_for(run: Run, command: str, option: str) -> None:
+    """No losses would stop it before the first battle, and the decks count from 1."""
+    code, lines, errors = run(command, "cole", option, "0")
 
     assert "Must be >= 1" in errors
     assert not lines

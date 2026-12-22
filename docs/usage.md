@@ -48,13 +48,35 @@ ptcgp-auto step-up
 It plays the open battles of the list one after another, with the game's own auto-battle, and ends
 once all are won. It goes by the game's *Recomendado* tag for the deck, so have a few decks of
 different types ready: after a loss it takes the next one with the tag. If none has it, it plays with
-the deck on the battle's page. A battle's tasks are left alone.
+the deck on the battle's page. With `--deck` it plays with the deck you name, by its number in the
+game. A battle's tasks are left alone.
 
 | Command                           | What it does                                             |
 | --------------------------------- | -------------------------------------------------------- |
 | `ptcgp-auto step-up 1`            | Plays on *BlueStacks App Player 1*, if there are several |
+| `ptcgp-auto step-up 1 --deck 3`   | Plays with your deck 03, whatever the game recommends    |
 | `ptcgp-auto step-up 1 --losses 5` | Stops after 5 losses in a row, instead of trying on      |
 | `ptcgp-auto step-up 1 --close`    | Closes that instance, too, once it stops                 |
+
+## Winning the rewards of the solo random battles
+
+```text
+ptcgp-auto random
+```
+
+It plays each level, with the game's own auto-battle, until the level has paid all its rewards: the
+one for the first win and those for points. That takes some 25 battles of 3 to 4 minutes if you win
+them all.
+
+It keeps the deck the game offers, which is the last one played or chosen, after a loss too. To play
+with another, name it with `--deck`, by its number in the game.
+
+| Command                          | What it does                                             |
+| -------------------------------- | -------------------------------------------------------- |
+| `ptcgp-auto random 1`            | Plays on *BlueStacks App Player 1*, if there are several |
+| `ptcgp-auto random 1 --deck 3`   | Plays with your deck 03                                  |
+| `ptcgp-auto random 1 --losses 5` | Stops after 5 losses in a row, instead of playing on     |
+| `ptcgp-auto random 1 --close`    | Closes that instance, too, once it stops                 |
 
 ## While it plays
 

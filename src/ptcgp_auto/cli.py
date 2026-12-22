@@ -19,18 +19,18 @@ from ptcgp_auto.bot import Bot, Result
 from ptcgp_auto.journal import keep_screen, log_match
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader
-from ptcgp_auto.solo import STEP_UP, Solo
+from ptcgp_auto.solo import RANDOM, STEP_UP, Solo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ptcgp_auto.bot import Action, Match, Trouble
     from ptcgp_auto.screen import Image, Seen
-    from ptcgp_auto.solo import Battle
+    from ptcgp_auto.solo import Battle, Series
 
     type _Decide = Callable[[float, Seen | Trouble], Action | None]
 
-__all__ = ["event", "main", "make_app", "step_up"]
+__all__ = ["event", "main", "make_app", "random_battles", "step_up"]
 
 Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
 
@@ -142,6 +142,7 @@ def step_up(
     instance: str | None = None,
     /,
     *,
+    deck: Target = None,
     losses: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
 ) -> int:
@@ -150,19 +151,36 @@ def step_up(
 
     :param instance: The BlueStacks instance to play on: its name, the last word of it, or any
         other part that fits no other instance. Not needed for the only one.
+    :param deck: The number of your deck to play with. Otherwise it takes the ones the game
+        recommends.
     :param losses: Stop after this many losses in a row. Otherwise it tries until it wins.
     :param close: Close the instance, too, once it stops.
     :return: The exit code: 1 when the user has to put something right.
     """
-    until = "until all are won"
-    if losses is not None:
-        until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
+    return _play_solo(instance, STEP_UP, deck, losses, close=close)
 
-    def start(reporter: _Reporter) -> _Decide:
-        return Solo(STEP_UP, reporter.match, reporter.say, losses or inf).step
 
-    nouns = "battle", "battles"
-    return _play(instance, f"step-up battles, {until}", nouns, start, close=close)
+def random_battles(
+    instance: str | None = None,
+    /,
+    *,
+    deck: Target = None,
+    losses: Target = None,
+    close: Annotated[bool, Parameter(negative=())] = False,
+) -> int:
+    """
+    Win all rewards of the solo random battles with the game's own auto-battle.
+
+    :param instance: The BlueStacks instance to play on: its name, the last word of it, or any
+        other part that fits no other instance. Not needed for the only one.
+    :param deck: The number of your deck to play with. Otherwise it keeps the one the game offers,
+        which is the last one that was played or chosen.
+    :param losses: Stop after this many losses in a row. Otherwise it goes on: the points of lost
+        battles count, too.
+    :param close: Close the instance, too, once it stops.
+    :return: The exit code: 1 when the user has to put something right.
+    """
+    return _play_solo(instance, RANDOM, deck, losses, close=close)
 
 
 def make_app() -> App:
@@ -178,12 +196,43 @@ def make_app() -> App:
     )
     app.command(event, validator=_check)
     app.command(step_up)
+    app.command(random_battles, name="random")
     return app
 
 
 def main() -> None:
     """Run the command line on the process's arguments, and exit with its code."""
     make_app()(sys.argv[1:])
+
+
+def _play_solo(
+    instance: str | None,
+    series: Series,
+    deck: int | None,
+    losses: int | None,
+    *,
+    close: bool,
+) -> int:
+    """
+    Play a list of solo battles.
+
+    :param instance: What the user calls the instance to play on.
+    :param series: The list.
+    :param deck: The number of the deck to play with, if the user wants a certain one.
+    :param losses: After how many losses in a row to stop, if after any.
+    :param close: Whether to close the instance once the bot stops.
+    :return: The exit code.
+    """
+    until = f"until {series.goal}"
+    if losses is not None:
+        until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
+    choice = [] if deck is None else [f"deck {deck}"]
+
+    def start(reporter: _Reporter) -> _Decide:
+        return Solo(series, reporter.match, reporter.say, losses or inf, deck).step
+
+    nouns = "battle", "battles"
+    return _play(instance, ", ".join([series.name, *choice, until]), nouns, start, close=close)
 
 
 def _play(
