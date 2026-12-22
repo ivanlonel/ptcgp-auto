@@ -67,9 +67,9 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 
 - A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
 - The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
-  start, turn zero, the battle, our first turn, the result, and leaving it.
+  start, turn zero, the battle, our first turn and the result.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
-  so on. A match that begins shows that all is well again, and the waits start over.
+  so on. A match that gets further shows that all is well again, and the waits start over.
 - When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
   cause would keep it restarting without the user ever learning what to put right.
 
