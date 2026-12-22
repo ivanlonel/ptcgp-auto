@@ -1,4 +1,4 @@
-"""Win the solo step-up battles with the game's own auto-battle. It has no clock and no phone."""
+"""Win the solo battles with the game's own auto-battle. It has no clock and no phone."""
 
 from dataclasses import dataclass, field
 from math import inf
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action, Trouble
     from ptcgp_auto.screen import Point
 
-__all__ = ["Battle", "StepUp"]
+__all__ = ["Battle", "Solo"]
 
 SCROLL: Final = Drag((600, 1200), (600, 800), 2)
 """Half a screen. A quicker swipe goes on by itself, and skips some."""
@@ -176,7 +176,7 @@ class _Choice:
         return next(iter(tags), None)
 
 
-class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
+class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
     """Plays the list of step-up battles until all are won."""
 
     def __init__(

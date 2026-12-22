@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from ptcgp_auto.bot import Match
     from ptcgp_auto.screen import Image
-    from ptcgp_auto.step_up import Battle
+    from ptcgp_auto.solo import Battle
 
 __all__ = ["keep_screen", "log_match"]
 
