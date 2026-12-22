@@ -222,8 +222,13 @@ def test_taps_and_drags_reach_the_phone(folder: Path, phone: Instance) -> None:
 
     phone.tap((449, 1288))
     phone.drag((235, 1540), (450, 935))
+    phone.drag((600, 1200), (600, 800), 2)
 
-    assert done(folder) == ["tap 449 1288", "swipe 235 1540 450 935 400"]
+    assert done(folder) == [
+        "tap 449 1288",
+        "swipe 235 1540 450 935 400",
+        "swipe 600 1200 600 800 2000",
+    ]
 
 
 @pytest.mark.parametrize(

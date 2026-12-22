@@ -224,16 +224,17 @@ class Instance:
         x, y = point
         self._shell(f"input tap {x} {y}")
 
-    def drag(self, start: Point, end: Point) -> None:
+    def drag(self, start: Point, end: Point, seconds: float = 0.4) -> None:
         """
-        Drag something across the screen, slowly enough for the game to follow.
+        Drag something across the screen. By default it is just slow enough for a card to follow.
 
         :param start: Where it is.
         :param end: Where to drop it.
+        :param seconds: How long to take.
         :raise PhoneError: When Android doesn't answer.
         """
         (x, y), (to_x, to_y) = start, end
-        self._shell(f"input swipe {x} {y} {to_x} {to_y} 400")
+        self._shell(f"input swipe {x} {y} {to_x} {to_y} {seconds * 1000:.0f}")
 
     def game_in_front(self) -> bool:
         """

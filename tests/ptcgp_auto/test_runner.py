@@ -132,13 +132,15 @@ def test_the_bot_is_told_that_the_phone_is_gone(folder: Path, phone: Instance) -
 
 def test_what_the_bot_decides_is_done(folder: Path, running: Instance) -> None:
     """In that order, and nothing else."""
-    decide = Decisions(Tap((450, 1251)), None, Drag((235, 1540), (450, 935)))
+    slow = Drag((600, 1200), (600, 800), 2)
+    decide = Decisions(Tap((450, 1251)), None, Drag((235, 1540), (450, 935)), slow)
 
     play(running, READER, decide, ignore, pause=0)
 
     assert (folder / "done").read_text().splitlines() == [
         "tap 450 1251",
         "swipe 235 1540 450 935 400",
+        "swipe 600 1200 600 800 2000",
     ]
 
 
