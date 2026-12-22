@@ -15,15 +15,19 @@ if TYPE_CHECKING:
     from ptcgp_auto.screen import Point
 
 __all__ = [
+    "REACTION",
+    "STUCK",
     "Action",
     "Bot",
     "Drag",
     "Match",
+    "Pace",
     "Restart",
     "Result",
     "Stop",
     "Tap",
     "Trouble",
+    "Watch",
 ]
 
 ACTIVE: Final = (450, 935)
@@ -121,6 +125,8 @@ class Drag:
     """Where it is."""
     end: Point
     """Where to drop it."""
+    seconds: float = 0.4
+    """How long to take."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +197,7 @@ class Match(BaseModel):
 
 
 @dataclass(slots=True)
-class _Pace:
+class Pace:
     """Something that is done again and again, but ever more slowly."""
 
     pause: float
@@ -214,14 +220,14 @@ class _Pace:
 
 
 @dataclass(slots=True)
-class _Watch:
+class Watch:
     """Notices when the game is gone, lost or stuck."""
 
     patience: float
     """How long it may stand still, in seconds."""
-    restarts: _Pace = field(default_factory=lambda: _Pace(60))
+    restarts: Pace = field(default_factory=lambda: Pace(60))
     """When it may be started again."""
-    errors: _Pace = field(default_factory=lambda: _Pace(5))
+    errors: Pace = field(default_factory=lambda: Pace(5))
     """When an error it shows may be answered again."""
     started: float | None = None
     """When it was first looked at since it was started."""
@@ -232,7 +238,7 @@ class _Watch:
 
     def relax(self) -> None:
         """Forget past trouble: what comes next has nothing to do with it."""
-        self.restarts, self.errors = _Pace(60), _Pace(5)
+        self.restarts, self.errors = Pace(60), Pace(5)
 
     def check(self, now: float, seen: Seen | Trouble) -> Restart | None:
         """
@@ -425,7 +431,7 @@ class Bot:
         self._wait: Final = wait
         self._left: Final = {"matches": matches, "wins": wins}
         self._course = _Course()
-        self._watch: Final = _Watch(STUCK + wait)
+        self._watch: Final = Watch(STUCK + wait)
         self._tapped: Final[dict[Sign, float]] = {}
         self._top: tuple[Sign | None, float] = None, 0
 

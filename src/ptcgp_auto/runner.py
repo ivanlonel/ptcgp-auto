@@ -55,8 +55,8 @@ def play(
                     return
                 case Tap(at):
                     phone.tap(at)
-                case Drag(start, end):
-                    phone.drag(start, end)
+                case Drag(start, end, seconds):
+                    phone.drag(start, end, seconds)
                 case Restart(reason):
                     complain(f"{reason}, restarting", screen)
                     screen = None
