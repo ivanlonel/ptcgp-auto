@@ -1,5 +1,6 @@
-"""Tests for playing the solo step-up battles: which battle, which deck, and when to stop."""
+"""Tests for playing the solo battles: which battle, which deck, and when to stop."""
 
+from math import inf
 from typing import TYPE_CHECKING, Final
 
 import pytest
@@ -8,15 +9,17 @@ from hypothesis import strategies as st
 
 from ptcgp_auto.bot import Drag, Restart, Result, Stop, Tap, Trouble
 from ptcgp_auto.screen import Seen, Sign
-from ptcgp_auto.solo import Battle, Solo
+from ptcgp_auto.solo import RANDOM, STEP_UP, Battle, Solo
 from tests.ptcgp_auto._game import AT, see
-from tests.ptcgp_auto._solo import SoloGame
+from tests.ptcgp_auto._solo import RandomGame, SoloGame
 
 if TYPE_CHECKING:
     from ptcgp_auto.bot import Action
     from ptcgp_auto.screen import Point
 
 UNTAGGED: Final = [False] * 5
+PAGES: Final = ["title", "home", "battle menu", "solo menu", "list", "other list", "page"]
+"""Where the user may have left the game."""
 
 
 def decks(tag: Point) -> Seen:
@@ -40,7 +43,7 @@ def open_page(bot: Solo) -> None:
         bot.step(now, Seen({Sign.STEPS: (450, 91), Sign.OPEN: (793, 882)}))
 
 
-def play(game: SoloGame, losses: float = float("inf"), limit: int = 40_000) -> list[str]:
+def play(game: SoloGame, losses: float = inf, limit: int = 40_000) -> list[str]:
     """
     Let the bot play the game until it stops.
 
@@ -50,7 +53,8 @@ def play(game: SoloGame, losses: float = float("inf"), limit: int = 40_000) -> l
     :return: What it told, with each battle by its result.
     """
     told: list[str] = []
-    bot = Solo(lambda battle: told.append(battle.result), told.append, losses)
+    series = RANDOM if isinstance(game, RandomGame) else STEP_UP
+    bot = Solo(series, lambda battle: told.append(battle.result), told.append, losses)
     now = 0
     while (action := bot.step(now, game.look(now))) != Stop():
         assert now < limit, f"it never came to an end: {told}"
@@ -66,10 +70,10 @@ def bot_fixture() -> Solo:
 
     :return: The bot.
     """
-    return Solo(lambda _: None, lambda _: None)
+    return Solo(STEP_UP, lambda _: None, lambda _: None)
 
 
-@pytest.mark.parametrize("page", ["title", "home", "battle menu", "solo menu", "list", "page"])
+@pytest.mark.parametrize("page", PAGES)
 def test_it_wins_the_whole_list_from_anywhere(page: str) -> None:
     """The user can start it on any screen, and it ends by itself."""
     game = SoloGame(12, [True], page=page)
@@ -317,7 +321,7 @@ def test_a_menu_that_leads_nowhere_is_noticed_much_sooner(bot: Solo) -> None:
 def test_a_battle_says_how_long_it_took() -> None:
     """The user sees it on the screen, and the log has the seconds."""
     battles: list[Battle] = []
-    bot = Solo(battles.append, lambda _: None)
+    bot = Solo(STEP_UP, battles.append, lambda _: None)
     for now, signs in [(10, [Sign.MENU]), (238, [Sign.WON]), (260, [Sign.STEPS])]:
         bot.step(now, see(*signs))
 
@@ -328,7 +332,7 @@ def test_a_battle_says_how_long_it_took() -> None:
 def test_the_result_of_a_battle_it_never_saw_is_not_counted() -> None:
     """It belongs to whoever played it, and says nothing of the next one."""
     battles: list[Battle] = []
-    bot = Solo(battles.append, lambda _: None)
+    bot = Solo(STEP_UP, battles.append, lambda _: None)
     signs = [Sign.LOST, Sign.NEXT, Sign.FIGHT, Sign.MENU, Sign.WON, Sign.STEPS]
     for now, sign in enumerate(signs):
         bot.step(now, see(sign))
@@ -339,7 +343,9 @@ def test_the_result_of_a_battle_it_never_saw_is_not_counted() -> None:
 def test_a_battle_whose_result_it_never_saw_is_unknown() -> None:
     """The game may close right then. It is no win, no loss, and no end of the losses in a row."""
     told: list[str] = []
-    bot = Solo(lambda battle: told.append(f"{battle.result} {battle.story}"), told.append, 2)
+    bot = Solo(
+        STEP_UP, lambda battle: told.append(f"{battle.result} {battle.story}"), told.append, 2
+    )
     signs = [Sign.MENU, Sign.LOST, Sign.FIGHT, Sign.MENU, Sign.FIGHT, Sign.MENU, Sign.LOST]
     for now, sign in enumerate([*signs, *[Sign.FIGHT] * 3]):
         bot.step(now, see(sign))
@@ -438,3 +444,89 @@ def test_every_battle_is_won_in_the_end(
         assert all(tagged[deck] for _, deck in game.played)
     if not closes:
         assert told.count("won") == battles
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_it_wins_all_rewards_of_the_random_battles_from_anywhere(page: str) -> None:
+    """Each level until nothing is left to win in it, from the first one on."""
+    game = RandomGame(page=page)
+
+    told = play(game)
+
+    assert told == ["won"] * (1 + 2 + 5 + 17) + ["all rewards are won"]
+    levels = [level for level, _ in game.played]
+    assert levels == [0] + [1] * 2 + [2] * 5 + [3] * 17
+
+
+def test_a_random_level_is_played_until_it_is_won() -> None:
+    """The points of lost battles count, but the first win pays, too."""
+    game = RandomGame(losses=range(5))
+
+    play(game)
+
+    assert [level for level, _ in game.played][:7] == [0] * 6 + [1]
+
+
+def test_a_random_battle_is_played_with_the_offered_deck() -> None:
+    """The game recommends none, so the decks aren't even looked at. A loss changes nothing."""
+    game = RandomGame(losses=[0, 3])
+
+    play(game)
+
+    assert {deck for _, deck in game.played} == {2}
+    assert not game.opened
+
+
+def test_random_battles_can_stop_after_losses_in_a_row() -> None:
+    """Whatever their levels are."""
+    game = RandomGame(losses=[1, 2])
+
+    assert play(game, losses=2) == ["won", "lost", "lost", "lost 2 battles in a row"]
+
+
+def test_random_levels_above_what_shows_are_not_forgotten() -> None:
+    """The user may have scrolled down, and the last level finished before the others."""
+    game = RandomGame(page="list")
+    game.points, game.first = [3, 5, 0, 50], [True, True, False, True]
+    game.scroll = 636 + 334 * 4 + 180 - 860
+
+    play(game)
+
+    assert {level for level, _ in game.played} == {2}
+
+
+@pytest.mark.parametrize("deaf", [1, 2])
+def test_a_lost_swipe_is_not_the_end_of_the_random_list(deaf: int) -> None:
+    """The first two levels are finished long before the others."""
+    game = RandomGame()
+    game.points, game.first = [3, 5, 14, 50], [True] * 4
+    game.deaf = deaf
+
+    assert play(game) == ["won", "all rewards are won"]
+
+
+def test_a_random_list_that_has_not_loaded_is_not_won() -> None:
+    """The game shows its title before the levels."""
+    bot = Solo(RANDOM, lambda _: None, lambda _: None)
+
+    done = [bot.step(now, see(Sign.RANDOMS, Sign.BATTLE_MENU)) for now in range(60)]
+
+    assert Stop() not in done
+
+
+@given(
+    losses=st.sets(st.integers(0, 30), max_size=12),
+    closes=st.sets(st.integers(1, 6000), max_size=4),
+    lost_points=st.integers(0, 2),
+)
+def test_all_random_rewards_are_won_in_the_end(
+    losses: set[int], closes: set[int], lost_points: int
+) -> None:
+    """Whichever battles are lost, and whenever the game closes."""
+    game = RandomGame(9, losses, closes, lost_points=lost_points)
+
+    told = play(game)
+
+    assert told[-1] == "all rewards are won"
+    assert all(game.finished(level) for level in range(4))
+    assert {number for _, number in game.played} == {8}

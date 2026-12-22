@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action, Trouble
     from ptcgp_auto.screen import Point
 
-__all__ = ["Battle", "Solo"]
+__all__ = ["RANDOM", "STEP_UP", "Battle", "Series", "Solo"]
 
 SCROLL: Final = Drag((600, 1200), (600, 800), 2)
 """Half a screen. A quicker swipe goes on by itself, and skips some."""
@@ -45,13 +45,10 @@ ORDER: Final = (
     Sign.MANUAL,
     Sign.MENU,
     Sign.TITLE,
-    Sign.STEPS,
-    Sign.STEP_UP,
-    Sign.SOLO,
-    Sign.BATTLE_TAB,
-    Sign.BATTLE_MENU,
 )
-"""Which sign to answer first when there are several: what covers the others."""
+"""Which sign to answer first when there are several: what covers the others, on any page."""
+MENUS: Final = (Sign.SOLO, Sign.BATTLE_TAB, Sign.BATTLE_MENU)
+"""What leads to the lists, in the same order. The list itself comes before them."""
 SETTLING: Final[Mapping[Sign, float]] = {
     Sign.OFFLINE: inf,  # goes away by itself
     Sign.MENU: inf,  # the game is playing
@@ -59,9 +56,48 @@ SETTLING: Final[Mapping[Sign, float]] = {
     Sign.FIGHT: REACTION,  # so may this, before the deck's tag
     Sign.DECKS: REACTION,  # and this
     Sign.STEPS: 5,  # after a loss it only flashes by
+    Sign.RANDOMS: 5,  # after any battle this one does
     Sign.BATTLE_MENU: 10,  # is all that shows while a page loads
 }
 """How long to let a sign be before answering it, in seconds, when not at once."""
+
+
+@dataclass(frozen=True, slots=True)
+class Series:
+    """A list of solo battles."""
+
+    button: Sign
+    """What leads to it."""
+    title: Sign
+    """What is above it."""
+    open: Sign
+    """What shows on each battle that is left to play, some way below its middle."""
+    done: str
+    """What to tell the user once there is none."""
+    in_order: bool
+    """Whether a battle opens once the one before it is won."""
+    recommends: bool
+    """Whether the game recommends decks for its battles."""
+
+
+STEP_UP: Final = Series(
+    Sign.STEP_UP,
+    Sign.STEPS,
+    Sign.OPEN,
+    "all battles are won",
+    in_order=True,
+    recommends=True,
+)
+"""The step-up battles: each is to be won once."""
+RANDOM: Final = Series(
+    Sign.RANDOM,
+    Sign.RANDOMS,
+    Sign.UNFINISHED,
+    "all rewards are won",
+    in_order=False,
+    recommends=False,
+)
+"""The random battles: each level pays for its first win, and for the points of all its battles."""
 
 
 class Battle(BaseModel):
@@ -177,10 +213,11 @@ class _Choice:
 
 
 class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
-    """Plays the list of step-up battles until all are won."""
+    """Plays a list of solo battles until nothing is left to win."""
 
     def __init__(
         self,
+        series: Series,
         report: Callable[[Battle], None],
         tell: Callable[[str], None],
         losses: float = inf,
@@ -188,19 +225,23 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         """
         Get ready for the first battle.
 
+        :param series: Which list to play.
         :param report: What to do with a battle once it is over.
         :param tell: What to do with the reason for stopping.
         :param losses: After how many losses in a row to stop.
         """
+        self._series: Final = series
+        self._order: Final = (*ORDER, series.title, series.button, *MENUS)
         self._report: Final = report
         self._tell: Final = tell
         self._losses: Final = losses
         self._row = 0
         self._opened = False
+        self._from_top = False
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
-        self._choice = _Choice()
+        self._choice = _Choice(settled=not series.recommends)
         self._list = _Scroll()
         self._watch: Final = Watch(STUCK)
         self._top: tuple[Sign | None, float] = None, 0
@@ -222,12 +263,13 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         if not isinstance(seen, Seen):
             self._top = None, now
             return None
-        sign = next((sign for sign in ORDER if sign in seen.signs), None)
+        sign = next((sign for sign in self._order if sign in seen.signs), None)
         if sign is not self._top[0]:
             self._top = sign, now
             self._list, self._choice.scroll = _Scroll(), _Scroll()
         if sign is None or now < self._ready or now - self._top[1] < SETTLING.get(sign, 0):
             return None
+        self._from_top |= sign is self._series.button
         action = self._answer(now, sign, seen)
         if action is not None:
             self._ready = now + (SCROLLING if isinstance(action, Drag) else REACTION)
@@ -241,7 +283,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen.
         """
         signs = seen.signs.keys()
-        if signs & {Sign.STEPS, Sign.FIGHT}:
+        if signs & {Sign.STEPS, Sign.RANDOMS, Sign.FIGHT}:
             self._finish()
         elif Sign.MENU in signs:
             self._watch.patience = BATTLE
@@ -273,8 +315,9 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._watch.patience = STUCK
         if result is not Result.UNKNOWN:
             self._row = self._row + 1 if result is Result.LOST else 0
-        self._opened &= result is not Result.WON
-        self._choice = _Choice(lost=result is Result.LOST)
+        # The game shows the page of the battle again. A level may have nothing left to win now.
+        self._opened &= self._series.in_order and result is not Result.WON
+        self._choice = _Choice(settled=not self._series.recommends, lost=result is Result.LOST)
         self._report(Battle(result=result, seconds=seconds))
 
     def _answer(self, now: float, sign: Sign, seen: Seen) -> Action | None:
@@ -287,14 +330,14 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :return: What to do, or ``None`` to wait.
         """
         match sign:
-            case Sign.FIGHT | Sign.STEPS if self._row >= self._losses:
+            case Sign.FIGHT | self._series.title if self._row >= self._losses:
                 self._tell(f"lost {self._row} battle{'s' * (self._row > 1)} in a row")
                 return Stop()
             case Sign.FIGHT:
                 return self._fight(seen)
             case Sign.DECKS:
                 return self._choice.step(seen)
-            case Sign.STEPS:
+            case self._series.title:
                 return self._climb(seen)
             case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
                 return None
@@ -308,6 +351,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen.
         :return: The tap that brings it closer, if there is one.
         """
+        self._from_top = False
         if not self._opened:
             return _tap(seen, Sign.CLOSE)  # the user may have left the page of a won one open
         if not self._choice.suits(seen):
@@ -321,13 +365,13 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen of the list.
         :return: What to do, or ``None`` to wait.
         """
-        if Sign.OPEN in seen.signs:
+        if self._series.open in seen.signs:
             self._opened = True
-            return Tap((SCROLL.start[0], seen.signs[Sign.OPEN][1] - 100))
+            return Tap((SCROLL.start[0], seen.signs[self._series.open][1] - 100))
         if step := self._list.step(seen):
             return step
-        if Sign.DONE in seen.signs:
-            self._tell("all battles are won")
+        if Sign.DONE in seen.signs and (self._from_top or self._series.in_order):
+            self._tell(self._series.done)
             return Stop()
         return _tap(seen, Sign.BATTLE_MENU)  # and back, to its top
 

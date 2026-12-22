@@ -19,7 +19,7 @@ from ptcgp_auto.bot import Bot, Result
 from ptcgp_auto.journal import keep_screen, log_match
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader
-from ptcgp_auto.solo import Solo
+from ptcgp_auto.solo import STEP_UP, Solo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -159,7 +159,7 @@ def step_up(
         until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
 
     def start(reporter: _Reporter) -> _Decide:
-        return Solo(reporter.match, reporter.say, losses or inf).step
+        return Solo(STEP_UP, reporter.match, reporter.say, losses or inf).step
 
     nouns = "battle", "battles"
     return _play(instance, f"step-up battles, {until}", nouns, start, close=close)
