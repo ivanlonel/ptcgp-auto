@@ -114,6 +114,8 @@ class Sign(StrEnum):
     """The tag of a deck the game recommends, among the player's decks."""
     RESUME = "resume"
     """The question whether to go on with an interrupted battle."""
+    RESUME_SOLO = "resume_solo"
+    """The same question about a solo battle."""
     RETRY = "retry"
     """The button under a communication error."""
     SEARCHING = "searching"

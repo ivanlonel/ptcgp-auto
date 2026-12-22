@@ -149,6 +149,14 @@ def test_one_loss_is_one_battle() -> None:
     assert play(game, losses=1) == ["lost", "lost 1 battle in a row"]
 
 
+def test_an_interrupted_battle_goes_on() -> None:
+    """The game asks after a crash, and would count the battle as lost."""
+    game = SoloGame(2, [True], closes={150})
+
+    assert play(game) == ["won", "won", "all battles are won"]
+    assert len(game.played) == 2
+
+
 def test_a_battle_without_the_auto_battle_gets_it() -> None:
     """The user may have started it by hand, or a crash may have switched it off."""
     game = SoloGame(1, [True], page="battle")
