@@ -1,12 +1,146 @@
 """The command line: ``ptcgp-auto``, or ``python -m ptcgp_auto``."""
 
+import os
 import sys
+import time
+from collections import Counter
+from datetime import UTC, datetime
+from math import inf
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Final
 
-from cyclopts import App
+from cyclopts import App, Parameter
+from cyclopts.validators import Number
+from rich.console import Console
 
 from ptcgp_auto import __version__
+from ptcgp_auto.bluestacks import BlueStacks, SetupError
+from ptcgp_auto.bot import Bot, Match, Result
+from ptcgp_auto.journal import keep_screen, log_match
+from ptcgp_auto.runner import play
+from ptcgp_auto.screen import Reader
 
-__all__ = ["main", "make_app"]
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ptcgp_auto.screen import Image
+
+__all__ = ["event", "main", "make_app"]
+
+Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
+
+
+class _Reporter:
+    """Tells the user what happens, and keeps it."""
+
+    def __init__(self, console: Console, instance: str) -> None:
+        """
+        Start the clock.
+
+        :param console: Where to tell it.
+        :param instance: The name of the instance the bot plays on.
+        """
+        self._console: Final = console
+        self._instance: Final = instance
+        self._folder: Final = Path(os.environ["LOCALAPPDATA"]) / "ptcgp-auto"
+        self._results: Final[Counter[Result]] = Counter()
+        self._start: Final = time.monotonic()
+
+    def say(self, text: str, style: str = "") -> None:
+        """
+        Print a line, with the time.
+
+        :param text: The line.
+        :param style: Its colour.
+        """
+        self._console.print(f"{time.strftime('%H:%M:%S')}  {text}", style=style)
+
+    def match(self, match: Match) -> None:
+        """
+        Tell how a match went.
+
+        :param match: The match.
+        """
+        self._results[match.result] += 1
+        line = f"#{self._results.total()} {match.result:<4}  {match.story}"
+        self.say(line, "green" if match.result is Result.WON else "")
+        self._keep(lambda time: log_match(self._folder, time, self._instance, match))
+
+    def problem(self, text: str, screen: Image | None) -> None:
+        """
+        Tell what is wrong.
+
+        :param text: What it is.
+        :param screen: What was on the screen, if that is worth keeping.
+        """
+        self.say(text, "yellow")
+        if screen is not None:
+            self._keep(lambda time: keep_screen(self._folder, time, text, screen))
+
+    def end(self) -> None:
+        """Sum up, and ring the terminal's bell."""
+        matches = _count(self._results.total(), "match", "matches")
+        parts = [f"{self._results[result]} {result}" for result in Result if self._results[result]]
+        results = f": {', '.join(parts)}" if parts else ""
+        self.say(f"{matches} in {(time.monotonic() - self._start) / 60:.0f} min{results}")
+        self._console.bell()
+
+    def _keep(self, write: Callable[[datetime], None]) -> None:
+        """
+        Write something down, or tell why that can't be done. The bot goes on either way.
+
+        :param write: Writes it, given the time.
+        """
+        try:
+            write(datetime.now(UTC).astimezone())
+        except OSError as error:
+            self.say(f"can't write the log: {error}", "red")
+
+
+def event(
+    instance: str | None = None,
+    /,
+    *,
+    wait: Annotated[int, Parameter(validator=Number(gte=0))] = 70,
+    matches: Target = None,
+    wins: Target = None,
+    close: Annotated[bool, Parameter(negative=())] = False,
+) -> int:
+    """
+    Play event matches until Ctrl+C, or until as many are played or won as asked for.
+
+    :param instance: The BlueStacks instance to play on: its name, the last word of it, or any
+        other part that fits no other instance. Not needed for the only one.
+    :param wait: How long to wait for the opponent to give up, from our first turn on, in seconds.
+    :param matches: Stop after this many matches.
+    :param wins: Stop after this many wins.
+    :param close: Then close the instance, too.
+    :return: The exit code: 1 when the user has to put something right.
+    """
+    console = Console(markup=False, emoji=False, highlight=False, soft_wrap=True)
+    try:
+        phone = BlueStacks.installed().instance(instance)
+        reporter = _Reporter(console, phone.name)
+        targets = [
+            _count(target, *noun)
+            for target, noun in ((wins, ("win", "wins")), (matches, ("match", "matches")))
+            if target is not None
+        ]
+        until = f"stops at {' or '.join(targets)}" if targets else "until Ctrl+C"
+        reporter.say(f"{phone.name}, event, waits {wait} s, {until}")
+        bot = Bot(reporter.match, wait, matches or inf, wins or inf)
+        try:
+            play(phone, Reader(), bot.step, reporter.problem)
+        except KeyboardInterrupt:
+            close = False
+        reporter.end()
+    except SetupError as error:
+        Console(stderr=True, markup=False, highlight=False, soft_wrap=True).print(error)
+        return 1
+    if close and not phone.close():
+        reporter.say(f"{phone.name} didn't close", "red")
+        return 1
+    return 0
 
 
 def make_app() -> App:
@@ -15,13 +149,43 @@ def make_app() -> App:
 
     :return: The app; calling it runs the command its tokens name.
     """
-    return App(
+    app = App(
         name="ptcgp-auto",
         help="Play Pokémon TCG Pocket's online matches on BlueStacks by itself.",
         version=__version__,
     )
+    app.command(event, validator=_check)
+    return app
 
 
 def main() -> None:
     """Run the command line on the process's arguments, and exit with its code."""
     make_app()(sys.argv[1:])
+
+
+def _check(
+    *, matches: int | None = None, wins: int | None = None, close: bool = False, **_: object
+) -> None:
+    """
+    Refuse to close BlueStacks after nothing in particular.
+
+    :param matches: After how many matches to stop, if after any.
+    :param wins: After how many wins, if after any.
+    :param close: Whether to close BlueStacks then.
+    :raise ValueError: When there is no such number.
+    """
+    if close and matches is None and wins is None:
+        message = "--close needs --matches or --wins"
+        raise ValueError(message)
+
+
+def _count(number: int, one: str, many: str) -> str:
+    """
+    Say how many there are of something.
+
+    :param number: How many.
+    :param one: What one is called.
+    :param many: What several are.
+    :return: Both.
+    """
+    return f"{number} {one if number == 1 else many}"
