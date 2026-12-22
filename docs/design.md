@@ -70,6 +70,8 @@ Restarting gets past almost anything, but it takes a minute, so other things get
   start, turn zero, the battle, our first turn, the result, and leaving it.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
   so on. A match that begins shows that all is well again, and the waits start over.
+- When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
+  cause would keep it restarting without the user ever learning what to put right.
 
 ## When it stops
 
