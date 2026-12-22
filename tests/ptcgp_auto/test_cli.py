@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from ptcgp_auto.bluestacks import BlueStacks, Instance
+from ptcgp_auto.bot import Stop
 from ptcgp_auto.cli import main
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader, Sign, decode
@@ -154,6 +155,24 @@ def test_it_says_when_it_will_stop(
 
     assert lines == [f"{phone.name}, event, waits 45 s, {target}", "0 matches in 0 min"]
     assert code == 0
+
+
+def test_it_stops_at_the_wins_asked_for(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    """BlueStacks stays open then, unless the user asked to close it too."""
+    decided: list[Action | None] = []
+    closed: list[Instance] = []
+
+    def one_win(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
+        for now, sign in enumerate([Sign.SETUP, Sign.WON, Sign.START]):
+            decided.append(decide(now, see(sign)))
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", one_win)
+    monkeypatch.setattr(Instance, "close", closed.append)
+
+    run("event", "cole", "--wins", "1")
+
+    assert decided[-1] == Stop()
+    assert not closed
 
 
 def test_ctrl_c_ends_it_like_any_other_end(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
