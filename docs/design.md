@@ -15,9 +15,9 @@ It comes in stages, each started once the one before works:
 1. Solo step-up battles, with the game's own auto-battle, until all are won.
 1. Solo random battles, with the game's own auto-battle, until all rewards are won.
 
-This page describes the first.
+This page describes the first two.
 
-## What it does
+## What it does in online matches
 
 ```text
 > ptcgp-auto event 1 --wins 5
@@ -61,6 +61,44 @@ one of these holds:
 Every opponent gets the same wait: 70 seconds, unless `--wait` says otherwise. A match has no time
 limit of its own.
 
+## What it does in solo step-up battles
+
+```text
+> ptcgp-auto step-up 1 --close
+12:31:05  BlueStacks App Player 1, step-up battles, until all are won
+12:35:10  #1 won   in 4 min
+12:39:32  #2 lost  in 4 min
+12:43:15  #3 won   in 3 min
+12:43:31  all battles are won
+```
+
+The game has a list of these battles for each expansion, and a battle opens once the one before it
+is won. The bot plays the next open one with the game's own auto-battle, and ends when the whole
+list is won. A battle is done once it is won: its tasks, which pay shop tickets, are left alone.
+
+| It sees                             | It does                                                                       |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| The battle menu, or its *Solo* page | Goes on to the list                                                           |
+| The list                            | Scrolls down to the open battle and taps it. At the end without one, it stops |
+| A battle's page                     | Chooses the deck, switches *Auto* on, and taps *Batalhar!* once it is on      |
+| A battle with *Auto* off            | Switches it on                                                                |
+| The result's pages                  | Taps through them                                                             |
+
+Whatever goes wrong is handled as in online matches.
+
+An open battle shows its rewards in full colour. A locked one shows them pale, and a won one not at
+all. After a win the game shows the list again, and after a loss the page of the same battle, by
+itself.
+
+**The deck.** The game tags some of the player's decks as *Recomendado* against each opponent. The
+bot keeps the deck the page offers if it has the tag, and otherwise takes the first one that does.
+After a loss it takes the next one with the tag, and after the last the first again. When none has
+it, the bot keeps the deck it is offered. It chooses among the player's own decks, not the rental
+ones.
+
+**Losses.** The list can't be played past a lost battle, so the bot tries again until it wins. With
+`--losses N` it stops after N losses in a row.
+
 ## When it restarts the game
 
 Restarting gets past almost anything, but it takes a minute, so other things get their time first:
@@ -68,6 +106,7 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 - A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
 - The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
   start, turn zero, the battle, our first turn and the result.
+- A solo battle has no steps the bot can tell apart, and may last 50 turns, so it gets 30 minutes.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
   so on. A match that gets further shows that all is well again, and the waits start over.
 - When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
@@ -75,19 +114,27 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 
 ## When it stops
 
-With Ctrl+C, after `--matches N`, or after `--wins N`, both counted from its start. A match whose
-result it never saw counts as a match, not as a win. One that was over before it saw any of it
-counts by its result, as long as it saw the game look for the opponent. With `--close`, it also
-closes the BlueStacks instance once the number is reached.
+Online matches: with Ctrl+C, after `--matches N`, or after `--wins N`, both counted from its start.
+A match whose result it never saw counts as a match, not as a win. One that was over before it saw
+any of it counts by its result, as long as it saw the game look for the opponent. With `--close`,
+it also closes the BlueStacks instance once the number is reached.
+
+Solo step-up battles: with Ctrl+C, once all are won, or after `--losses N` in a row.
+`--close` works in both of the last two cases.
 
 ## How it reads the screen
 
 It takes a screenshot through BlueStacks' debug bridge (adb) and compares a few small areas with
 pictures of the buttons and titles it knows, each within 12 pixels of its usual place. A sign that
-is there scores 0.80 or more out of 1; on 4,296 recorded screens, nothing else scored above 0.70.
-It taps the middle of the picture it found, never a place it only assumes. The two exceptions are a
-question, known by its text and answered on a button of its own, and the title screen, known by its
-logo.
+is there scores 0.80 or more out of 1; on 4,296 recorded screens, nothing else scored above 0.70. It
+taps the middle of the picture it found, never a place it only assumes. The two exceptions in online
+matches are a question, known by its text and answered on a button of its own, and the title screen,
+known by its logo.
+
+The step-up battles and the decks scroll, so their signs are looked for wherever they can be. The bot
+scrolls by about half a screen at a time, slowly, because a quick swipe would skip some. It is at the
+end when nothing moves any more. It taps the battle beside the reward it found and the deck below
+the tag, and opens the decks by tapping the place of the deck on a battle's page.
 
 An opponent's Pokémon on the bench shows by its health bar, which is green while it is whole. That
 needs no picture, so it works for any card.
@@ -115,15 +162,15 @@ shorter ways do harm: shutting Android down makes BlueStacks report a crash, and
 
 ## What it leaves alone
 
-It plays no card after the first Basic Pokémon, claims no reward, opens no pack and sends no friend
-request.
+It plays no card itself after an online match's first Basic Pokémon, claims no reward, opens no pack
+and sends no friend request.
 
 ## What it writes
 
 In `%LOCALAPPDATA%\ptcgp-auto`:
 
 - `matches.jsonl`, a line of JSON per match: its result, who went first, how long the opponent took
-  in turn zero, and when they gave up.
+  in turn zero, and when they gave up. A solo battle's line has its result and how long it took.
 - `problems`, a folder with the last 50 screenshots from right before a restart. They show player
   names, so they never go into the repository.
 
