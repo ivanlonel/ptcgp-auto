@@ -453,22 +453,15 @@ class Bot:
         if Sign.START in seen.signs or (
             Sign.SETUP in seen.signs and self._course.over is not None
         ):
-            self._finish(now)
-        idle = not self._course.began
+            self._finish()
         if self._course.note(now, seen, self._wait):
             self._watch.progress = now
-        if idle and self._course.began:
             self._watch.relax()
 
-    def _finish(self, now: float) -> None:
-        """
-        Report the match that was going on, if there was one.
-
-        :param now: The time.
-        """
+    def _finish(self) -> None:
+        """Report the match that was going on, if there was one."""
         course, self._course = self._course, _Course()
         if course.began:
-            self._watch.progress = now
             match = course.match()
             self._left["matches"] -= 1
             self._left["wins"] -= match.result is Result.WON
