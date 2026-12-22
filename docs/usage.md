@@ -19,7 +19,7 @@ uv tool install https://github.com/ivanlonel/ptcgp-auto/archive/refs/heads/main.
 If your terminal can't find `ptcgp-auto` afterwards, run `uv tool update-shell` and open a new one.
 To update it later, run `uv tool upgrade --reinstall ptcgp-auto`.
 
-## Playing
+## Playing event matches
 
 Choose a deck on the event's screen first: the bot plays with the one it finds there. Then:
 
@@ -39,10 +39,29 @@ after another until you press Ctrl+C. The [design](design.md) says what it does 
 | `ptcgp-auto event 1 --wins 5 --close` | Then closes that instance, too                              |
 | `ptcgp-auto event 1 --wait 40`        | Waits 40 seconds for the opponent to give up, instead of 70 |
 
+## Winning the solo step-up battles
+
+```text
+ptcgp-auto step-up
+```
+
+It plays the open battles of the list one after another, with the game's own auto-battle, and ends
+once all are won. It goes by the game's *Recomendado* tag for the deck, so have a few decks of
+different types ready: after a loss it takes the next one with the tag. If none has it, it plays with
+the deck on the battle's page. A battle's tasks are left alone.
+
+| Command                           | What it does                                             |
+| --------------------------------- | -------------------------------------------------------- |
+| `ptcgp-auto step-up 1`            | Plays on *BlueStacks App Player 1*, if there are several |
+| `ptcgp-auto step-up 1 --losses 5` | Stops after 5 losses in a row, instead of trying on      |
+| `ptcgp-auto step-up 1 --close`    | Closes that instance, too, once it stops                 |
+
+## While it plays
+
 To play on several instances at once, run the command in a terminal for each.
 
 The window may stay behind others, or minimised, but leave the game in it to the bot. Ctrl+C stops
-the bot, not the match: one that is going on is yours to finish.
+the bot, not the match or the battle: one that is going on is yours to finish.
 
 The bot claims no rewards and opens no packs. That stays with you.
 
@@ -71,7 +90,7 @@ The bot claims no rewards and opens no packs. That stays with you.
 
 In the folder `%LOCALAPPDATA%\ptcgp-auto`:
 
-- `matches.jsonl` has a line for each match: how it ended, and when. It shows, for example, whether
-  a shorter `--wait` would do.
+- `matches.jsonl` has a line for each match and each solo battle: how it ended, and when. It shows,
+  for example, whether a shorter `--wait` would do.
 - `problems` has the last 50 pictures from right before a restart. They show the players' names,
   so blank those before you send one to anybody.

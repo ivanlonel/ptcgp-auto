@@ -279,7 +279,7 @@ class StepUp:  # pylint: disable=too-many-instance-attributes  # one per thing t
         """
         match sign:
             case Sign.FIGHT | Sign.STEPS if self._row >= self._losses:
-                self._tell(f"lost {self._row} battles in a row")
+                self._tell(f"lost {self._row} battle{'s' * (self._row > 1)} in a row")
                 return Stop()
             case Sign.FIGHT:
                 return self._fight(seen)

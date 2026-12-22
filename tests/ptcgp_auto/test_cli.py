@@ -2,8 +2,9 @@
 
 import json
 from functools import partial
-from itertools import pairwise
+from itertools import count, pairwise
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Final
 
 import numpy as np
@@ -134,6 +135,69 @@ def test_it_plays_from_a_closed_bluestacks_until_it_is_done(
     assert not phone.is_open()
     log = (folder / "ptcgp-auto" / "matches.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["result"] for line in log] == ["lost", "won"]
+
+
+def test_it_wins_the_step_up_battles_until_none_is_left(
+    folder: Path, phone: Instance, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It chooses a deck, switches the auto-battle on, and closes BlueStacks in the end."""
+    clock = count()
+    monkeypatch.setattr(
+        "ptcgp_auto.runner.time",
+        SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
+    )
+    (folder / "android").unlink()
+    tell(
+        folder,
+        ("title", Sign.TITLE),
+        ("home", Sign.BATTLE_TAB),
+        ("battle_menu", Sign.SOLO),
+        ("solo_menu", Sign.STEP_UP),
+        ("steps", (600, 904)),
+        ("fight", (450, 1030)),
+        ("decks", (163, 783)),
+        ("decks_chosen", Sign.CHOOSE),
+        ("fight", Sign.AUTO_OFF),
+        ("fight_auto", Sign.FIGHT),
+        ("battle_auto", None),
+        ("won", Sign.CONTINUE),
+        ("won_next", Sign.NEXT),
+        ("steps_won", None),
+    )
+
+    code, lines, errors = run("step-up", "coleção", "--close")
+
+    assert not errors
+    assert lines == [
+        f"{phone.name}, step-up battles, until all are won",
+        "#1 won   in 0 min",
+        "all battles are won",
+        "1 battle in 0 min: 1 won",
+    ]
+    assert code == 0
+    assert not phone.is_open()
+    (line,) = (folder / "ptcgp-auto" / "matches.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(line).keys() == {"time", "instance", "result", "seconds"}
+
+
+def test_it_stops_after_the_losses_in_a_row_asked_for(
+    run: Run, phone: Instance, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without a number it goes on until it wins."""
+    decided: list[Action | None] = []
+
+    def one_loss(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
+        for now, sign in enumerate([Sign.MENU, Sign.LOST, *[Sign.FIGHT] * 3]):
+            decided.append(decide(now, see(sign)))
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", one_loss)
+
+    code, lines, _ = run("step-up", "cole", "--losses", "1")
+
+    assert lines[0] == f"{phone.name}, step-up battles, until all are won or 1 in a row is lost"
+    assert lines[2:] == ["lost 1 battle in a row", "1 battle in 0 min: 1 lost"]
+    assert decided[-1] == Stop()
+    assert code == 0
 
 
 @pytest.mark.parametrize(
@@ -273,5 +337,14 @@ def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str
     code, lines, errors = run("event", "cole", *arguments)
 
     assert message in errors
+    assert not lines
+    assert code != 0
+
+
+def test_no_losses_at_all_cannot_be_asked_for(run: Run) -> None:
+    """It would stop before the first battle."""
+    code, lines, errors = run("step-up", "cole", "--losses", "0")
+
+    assert "Must be >= 1" in errors
     assert not lines
     assert code != 0

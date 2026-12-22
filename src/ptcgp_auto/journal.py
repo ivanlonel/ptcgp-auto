@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
     from ptcgp_auto.bot import Match
     from ptcgp_auto.screen import Image
+    from ptcgp_auto.step_up import Battle
 
 __all__ = ["keep_screen", "log_match"]
 
@@ -18,14 +19,14 @@ PICTURES: Final = 50
 """How many pictures of problems to keep."""
 
 
-def log_match(folder: Path, time: datetime, instance: str, match: Match) -> None:
+def log_match(folder: Path, time: datetime, instance: str, match: Match | Battle) -> None:
     """
-    Add a match to the log, ``matches.jsonl``: a line of JSON for each.
+    Add a match or a solo battle to the log, ``matches.jsonl``: a line of JSON for each.
 
     :param folder: Where the log is.
-    :param time: When the match was over.
+    :param time: When it was over.
     :param instance: Where it was played.
-    :param match: The match.
+    :param match: The match or the battle.
     """
     folder.mkdir(parents=True, exist_ok=True)
     entry = {"time": time.isoformat(timespec="seconds"), "instance": instance}

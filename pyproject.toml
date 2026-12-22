@@ -7,7 +7,7 @@ requires = [
 [project]
 name = "ptcgp-auto"
 version = "0.1.0"
-description = "Plays Pokémon TCG Pocket's online matches on BlueStacks by itself"
+description = "Plays Pokémon TCG Pocket's online matches and solo battles on BlueStacks by itself"
 readme = "README.md"
 license = "MIT"
 license-files = [ "LICENSE" ]
