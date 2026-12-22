@@ -14,8 +14,20 @@ from tests.ptcgp_auto._solo import SoloGame
 
 if TYPE_CHECKING:
     from ptcgp_auto.bot import Action
+    from ptcgp_auto.screen import Point
 
 UNTAGGED: Final = [False] * 5
+
+
+def decks(tag: Point) -> Seen:
+    """
+    Show the player's decks, one of them with the tag.
+
+    :param tag: Where the tag is.
+    :return: What is seen.
+    """
+    fixed = see(Sign.DECKS, Sign.CANCEL, Sign.CHOOSE).signs
+    return Seen({**fixed, Sign.RECOMMENDED: tag}, places={Sign.RECOMMENDED: (tag,)})
 
 
 def play(game: SoloGame, losses: float = float("inf"), limit: int = 40_000) -> list[str]:
@@ -74,6 +86,18 @@ def test_a_list_that_has_not_loaded_is_not_won(bot: StepUp) -> None:
     assert Stop() not in done
 
 
+def test_a_list_is_only_at_its_end_if_a_scroll_changed_nothing(bot: StepUp) -> None:
+    """That it looks as it did before the last battle says nothing."""
+    won = see(Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU)
+    battle = see(Sign.MENU)
+
+    done = [bot.step(now, battle if 6 <= now < 9 else won) for now in range(19)]
+
+    assert [now for now, action in enumerate(done) if action] == [5, 14, 18]
+    assert done[14] != Stop()
+    assert done[18] == Stop()
+
+
 def test_the_list_is_searched_again_from_its_top(bot: StepUp) -> None:
     """Whoever started the bot may have scrolled past the open battle."""
     locked = see(Sign.STEPS, Sign.BATTLE_MENU)
@@ -108,6 +132,7 @@ def test_the_deck_is_one_the_game_recommends(tagged: list[bool], deck: int) -> N
     play(game)
 
     assert game.played == [(0, deck)]
+    assert game.opened == (not tagged[-1]), "it looks through them once at most"
 
 
 def test_after_a_loss_the_next_recommended_deck_plays() -> None:
@@ -119,6 +144,30 @@ def test_after_a_loss_the_next_recommended_deck_plays() -> None:
 
     assert play(game) == ["lost"] * 5 + ["won"] * 2 + ["all battles are won"]
     assert game.played == [(0, 2), (0, 3), (0, 4), (0, 19), (0, 2), (0, 3), (1, 3)]
+
+
+def test_two_decks_in_a_column_are_not_mixed_up() -> None:
+    """The tick of the one that lost still shows, right above the tag of the next."""
+    game = SoloGame(1, [False, False, True, False, True, False], losses=[0])
+
+    play(game)
+
+    assert game.played == [(0, 2), (0, 4)]
+
+
+def test_the_decks_are_looked_at_anew_after_a_restart(bot: StepUp) -> None:
+    """They open at the top again, so what was tapped is elsewhere."""
+    page = see(Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE)
+    looks = [
+        *[(now, page) for now in range(3)],
+        *[(now, decks((160, 900))) for now in range(3, 8)],
+        *[(now, page) for now in range(8, 12)],
+        *[(now, decks((589, 400))) for now in range(12, 16)],
+    ]
+
+    done = [action for now, seen in looks if (action := bot.step(now, seen))]
+
+    assert done[-1] == Tap((589, 460))
 
 
 @pytest.mark.parametrize("tagged", [UNTAGGED, [False, False, True, False]])
@@ -219,14 +268,63 @@ def test_a_battle_says_how_long_it_took() -> None:
     assert battles[0].story == "in 4 min"
 
 
-def test_the_result_of_a_battle_it_never_saw_is_not_counted(bot: StepUp) -> None:
-    """It belongs to whoever played it."""
+def test_the_result_of_a_battle_it_never_saw_is_not_counted() -> None:
+    """It belongs to whoever played it, and says nothing of the next one."""
     battles: list[Battle] = []
     bot = StepUp(battles.append, lambda _: None)
-    for now, sign in enumerate([Sign.LOST, Sign.NEXT, Sign.FIGHT]):
+    signs = [Sign.LOST, Sign.NEXT, Sign.FIGHT, Sign.MENU, Sign.WON, Sign.STEPS]
+    for now, sign in enumerate(signs):
         bot.step(now, see(sign))
 
-    assert not battles
+    assert battles == [Battle(result=Result.WON, seconds=1)]
+
+
+def test_a_battle_whose_result_it_never_saw_is_unknown() -> None:
+    """The game may close right then. It is no win, no loss, and no end of the losses in a row."""
+    told: list[str] = []
+    bot = StepUp(lambda battle: told.append(f"{battle.result} {battle.story}"), told.append, 2)
+    signs = [Sign.MENU, Sign.LOST, Sign.FIGHT, Sign.MENU, Sign.FIGHT, Sign.MENU, Sign.LOST]
+    for now, sign in enumerate([*signs, *[Sign.FIGHT] * 3]):
+        bot.step(now, see(sign))
+
+    assert told == [
+        "lost in 0 min",
+        "unknown never saw the result",
+        "lost in 0 min",
+        "lost 2 battles in a row",
+    ]
+
+
+def test_a_long_battle_is_no_reason_to_restart(bot: StepUp) -> None:
+    """The time it took doesn't count against the way to the next one."""
+    looks = [*[see(Sign.MENU)] * 1000, see(Sign.WON), see(Sign.STEPS), *[see(Sign.OFFLINE)] * 300]
+
+    assert not any(bot.step(now, seen) for now, seen in enumerate(looks))
+
+
+def test_after_a_battle_it_is_impatient_again(bot: StepUp) -> None:
+    """Also when its result was never seen."""
+    looks = [see(Sign.MENU), see(Sign.STEPS), *[see(Sign.OFFLINE)] * 400]
+
+    done = [bot.step(now, seen) for now, seen in enumerate(looks)]
+
+    assert [now for now, action in enumerate(done) if action] == [360]
+
+
+def test_a_battle_shows_that_the_connection_is_back(bot: StepUp) -> None:
+    """The next error has nothing to do with the last one, and is answered at once."""
+    for now in range(40):
+        bot.step(now, see(Sign.RETRY))
+    bot.step(40, see(Sign.MENU))
+
+    assert bot.step(41, see(Sign.RETRY)) == Tap(AT[Sign.RETRY])
+
+
+def test_a_battle_only_starts_when_the_switch_is_seen(bot: StepUp) -> None:
+    """While the page moves in, the switch may not show yet."""
+    page = see(Sign.FIGHT, Sign.SUITED, Sign.CLOSE)
+
+    assert [bot.step(now, page) for now in range(5)] == [None] * 5
 
 
 def test_a_scroll_is_slow(bot: StepUp) -> None:
