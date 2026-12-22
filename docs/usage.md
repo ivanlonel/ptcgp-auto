@@ -1,0 +1,77 @@
+# Usage
+
+## What you need
+
+- Windows, with [BlueStacks 5](https://www.bluestacks.com/) and, in it, Pokémon TCG Pocket: set to
+  Portuguese, and far enough along to play online matches.
+- In the settings of the BlueStacks instance, a screen of 900x1600 (*Settings → Display*) and the
+  debug bridge turned on (*Settings → Advanced → Android Debug Bridge*). ptcgp-auto tells you if one
+  of them is missing.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which fetches ptcgp-auto and the
+  Python it needs.
+
+## Installing
+
+```text
+uv tool install https://github.com/ivanlonel/ptcgp-auto/archive/refs/heads/main.zip
+```
+
+If your terminal can't find `ptcgp-auto` afterwards, run `uv tool update-shell` and open a new one.
+To update it later, run `uv tool upgrade --reinstall ptcgp-auto`.
+
+## Playing
+
+Choose a deck on the event's screen first: the bot plays with the one it finds there. Then:
+
+```text
+ptcgp-auto event
+```
+
+It opens BlueStacks and the game if they are closed, finds its way to the event, and plays one match
+after another until you press Ctrl+C. The [design](design.md) says what it does in a match, and
+[Commands](reference/generated/commands.rst) lists every option. The usual ones:
+
+| Command                               | What it does                                                |
+| ------------------------------------- | ----------------------------------------------------------- |
+| `ptcgp-auto event 1`                  | Plays on *BlueStacks App Player 1*, if there are several    |
+| `ptcgp-auto event 1 --wins 5`         | Stops after 5 wins                                          |
+| `ptcgp-auto event 1 --matches 20`     | Stops after 20 matches, won or lost                         |
+| `ptcgp-auto event 1 --wins 5 --close` | Then closes that instance, too                              |
+| `ptcgp-auto event 1 --wait 40`        | Waits 40 seconds for the opponent to give up, instead of 70 |
+
+To play on several instances at once, run the command in a terminal for each.
+
+The window may stay behind others, or minimised, but leave the game in it to the bot. Ctrl+C stops
+the bot, not the match: one that is going on is yours to finish.
+
+The bot claims no rewards and opens no packs. That stays with you.
+
+## What it tells you
+
+```text
+12:31:05  BlueStacks App Player 1, event, waits 70 s, stops at 5 wins
+12:32:10  #1 won   opponent quit during turn zero
+12:34:21  #2 lost  waited 70 s, surrendered
+12:35:22  #3 lost  opponent was really playing, surrendered
+12:36:40  game closed, restarting
+```
+
+- *Turn zero* is when both players put their first Pokémon down, before the first turn.
+- An opponent *was really playing* when they ended their first turn early, or had a Pokémon on the
+  bench. They won't give up, so the bot doesn't wait for them.
+- *lost without surrendering* means that the match ended some other way: you surrendered it yourself,
+  for example.
+- *unknown* means that the game closed before it showed the result. The match counts for
+  `--matches`, not for `--wins`.
+- *restarting* follows what went wrong: the game crashed, hung, or showed something the bot doesn't
+  know. The bot goes on by itself, and waits longer before each new try, up to 10 minutes. If the
+  game can't be started, the next line says why.
+
+## What it keeps
+
+In the folder `%LOCALAPPDATA%\ptcgp-auto`:
+
+- `matches.jsonl` has a line for each match: how it ended, and when. It shows, for example, whether
+  a shorter `--wait` would do.
+- `problems` has the last picture before each of the last 50 restarts. They show the players' names,
+  so blank those before you send one to anybody.

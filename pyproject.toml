@@ -29,6 +29,7 @@ dependencies = [
   "numpy~=2.5.5",
   "opencv-python-headless~=5.1.0.95",
   "pydantic~=2.14.4",
+  "rich~=15.0.0",
 ]
 urls.Repository = "https://github.com/ivanlonel/ptcgp-auto"
 scripts.ptcgp-auto = "ptcgp_auto.cli:main"

@@ -2,13 +2,14 @@
 
 Plays Pokémon TCG Pocket's online matches on BlueStacks by itself, to win the ones the opponent gives up first.
 
-It is being written: the [design](design.md) says what it is meant to do. The source code is at https://github.com/ivanlonel/ptcgp-auto.
+So far it plays event matches. [Usage](usage.md) says how to install and run it, and the [design](design.md) what it does and why. The source code is at https://github.com/ivanlonel/ptcgp-auto.
 
 ```{toctree}
 ---
 caption: Reference
 maxdepth: 1
 ---
+usage
 design
 languages
 Commands <reference/generated/commands>

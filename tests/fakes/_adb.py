@@ -9,6 +9,9 @@ Stand in for BlueStacks' adb: answers what the real one answers, from files in a
 - ``screen.png``: what is on the screen.
 - ``focus``: what is in front; its absence means that the game isn't installed.
 - ``done``: the commands that act on the phone, one per line.
+- ``story``: how the screen changes: a line for each change, with its cause and the new picture.
+
+The cause is the place that has to be touched, such as ``450,1251``, or ``-`` if a look is enough.
 """
 
 import sys
@@ -17,6 +20,21 @@ from pathlib import Path
 
 GAME = "jp.pokemon.pokemontcgp/com.unity3d.player.UnityPlayerActivity"
 HOME = "com.bluestacks.gamecenter/com.bluestacks.gamecenter.AppCenterActivity"
+
+
+def go_on(folder: Path, happened: str) -> None:
+    """
+    Go on with the story, if this is what it waits for.
+
+    :param folder: The folder with the phone's state.
+    :param happened: Where the screen was touched, or ``-`` after a look.
+    """
+    story = folder / "story"
+    line, _, rest = (story.read_text(encoding="utf-8") if story.exists() else "").partition("\n")
+    awaited, _, picture = line.partition(" ")
+    if awaited == happened:
+        (folder / "screen.png").write_bytes(Path(picture).read_bytes())
+        story.write_text(rest, encoding="utf-8")
 
 
 def shell(folder: Path, phone: Path, command: str) -> int:
@@ -52,6 +70,7 @@ def shell(folder: Path, phone: Path, command: str) -> int:
             print(f"stopped {package}", file=(folder / "done").open("a"))
         case ["input", *rest]:
             print(*rest, file=(folder / "done").open("a"))
+            go_on(folder, ",".join(rest[3:5] if rest[0] == "swipe" else rest[1:]))
         case _:
             print(f"/system/bin/sh: {command}: not found", file=sys.stderr)
             return 127
@@ -91,6 +110,7 @@ def main(folder: Path, *arguments: str) -> int:
             return 1
         case ["-s", _, "exec-out", "screencap", "-p"]:
             sys.stdout.buffer.write((folder / "screen.png").read_bytes())
+            go_on(folder, "-")
         case ["-s", address, "shell", *command]:
             return shell(folder, phones[address], " ".join(command))
         case _:
