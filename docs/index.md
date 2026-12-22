@@ -10,6 +10,7 @@ caption: Reference
 maxdepth: 1
 ---
 design
+languages
 Commands <reference/generated/commands>
 API <api/generated/ptcgp_auto>
 ```

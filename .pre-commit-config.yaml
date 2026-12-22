@@ -197,7 +197,7 @@ repos:
     hooks:
       - id: pylint
         name: pylint
-        entry: uv run --exact pylint src tests
+        entry: uv run --exact pylint src tests scripts
         language: system
         pass_filenames: false
         require_serial: true

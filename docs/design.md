@@ -94,5 +94,5 @@ In `%LOCALAPPDATA%\ptcgp-auto`:
 ## Languages
 
 Only the game in Portuguese for now, on a 900x1600 screen. Whatever depends on the language, the
-buttons' pictures and places, is in one folder per language, so that adding a language changes
-nothing else.
+buttons' pictures and places, is in one folder per language, so that [adding a language](languages.md)
+changes nothing else.

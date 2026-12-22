@@ -15,7 +15,7 @@ Runtime is Python 3.15+. Dependencies via **uv** (`pyproject.toml`, `uv.lock`); 
 ## Rules (MUST)
 
 1. **Test first.** No production code without a test that was seen failing first. Use the `superpowers:test-driven-development` skill.
-1. **Private data stays private.** No player name, support ID or friend code in the repository. A whole screenshot shows all three: commit only one whose every area but the few the bot reads is blanked.
+1. **Private data stays private.** No player name, support ID or friend code in the repository. A whole screenshot shows all three: commit only what `scripts/blank_screenshot.py` leaves of it.
 1. **Report, don't drop.** A screen the bot doesn't recognise is logged and saved, never ignored.
 1. **Typing.** Annotate everything, tests and scripts included, except obviously-typed locals. Parameters take abstract types (`Iterable`, `Mapping`, `Sequence`); return types are specific. Use `@override`, `Final`, `ClassVar`, `Protocol` and `TypedDict` where they fit, and `if TYPE_CHECKING:` for checker-only imports.
 1. **Docstrings** are Sphinx style: `:param:`, `:return:` (when not `None`), `:yield:`, `:raise:` (one per known exception). Never `:type:` or `:rtype:`; the types are in the signature. The first line is a summary of at most 99 characters ending in a period, imperative for library callables; a test's docstring states the behaviour it pins, declaratively. Attributes get their own docstring.
