@@ -24,7 +24,7 @@ This page describes the first.
 12:31:05  BlueStacks App Player 1, event, waits 70 s, stops at 5 wins
 12:32:10  #1 won   opponent quit during turn zero
 12:34:21  #2 lost  waited 70 s, surrendered
-12:35:22  #3 lost  opponent was really playing, surrendered at once
+12:35:22  #3 lost  opponent was really playing, surrendered
 12:36:40  game closed, restarting
 ```
 
@@ -50,14 +50,26 @@ The wait starts with our first real turn. Turn zero, when both players put their
 doesn't count: an opponent who uses all of it is probably waiting too, so they are more likely to
 give up.
 
-An opponent who is really playing won't give up, so waiting for them only takes time. They are when,
-as our first turn starts, one of these holds:
+An opponent who is really playing won't give up, so waiting for them only takes time. They are when
+one of these holds:
 
-- They ended their own first turn before its 90 seconds ran out.
-- They have a Pokémon on their bench.
+- They ended their own first turn before its 90 seconds ran out. The bot may see it begin a moment
+  late, so only less than 85 seconds count, and only if it saw the turn begin.
+- They have a Pokémon on their bench in our turn, in two looks in a row. With a wait that outlasts
+  our first turn this can show later too, and the bot surrenders then.
 
 Every opponent gets the same wait: 70 seconds, unless `--wait` says otherwise. A match has no time
 limit of its own.
+
+## When it restarts the game
+
+Restarting gets past almost anything, but it takes a minute, so other things get their time first:
+
+- A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
+- The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
+  start, turn zero, the battle, our first turn, the result, and leaving it.
+- The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
+  so on. A match that begins shows that all is well again, and the waits start over.
 
 ## When it stops
 
