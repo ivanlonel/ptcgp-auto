@@ -9,3 +9,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Reads the game's screen: tells which of its buttons and titles are there, in Portuguese at 900x1600
+- Finds BlueStacks and its instances, opens and closes them, and starts, stops and taps the game

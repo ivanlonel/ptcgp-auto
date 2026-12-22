@@ -77,6 +77,27 @@ logo.
 An opponent's Pokémon on the bench shows by its health bar, which is green while it is whole. That
 needs no picture, so it works for any card.
 
+## How it uses BlueStacks
+
+The Windows registry says where BlueStacks is, and its `bluestacks.conf` which instances there are,
+their names, screen sizes and ports. An instance is chosen by its name, by the last word of it (such
+as the number BlueStacks gives) or by any other part that isn't a number, as long as only one fits.
+The bot stops with a message when BlueStacks isn't installed, the debug bridge is off, or the screen
+isn't 900x1600.
+
+BlueStacks writes down only a while after it opened an instance where its Android answers. Until
+then, and while the instance is closed, another phone can answer at the old port: another emulator's,
+or an instance with another account. So the bot compares the identifier Android gives itself with the
+one in the settings, and touches no phone that isn't the right one.
+
+It uses BlueStacks' own adb with a server of its own, on port 5038, so that it never stops the server
+of another adb. That server keeps running when the bot ends.
+
+BlueStacks has no command to close an instance. The bot closes the window and confirms, as a person
+would, without taking the keyboard or the mouse. (Opening one brings it to the front, as always.) Two
+shorter ways do harm: shutting Android down makes BlueStacks report a crash, and
+`BstkVMMgr controlvm` saves temporary settings that keep the instance from starting again.
+
 ## What it leaves alone
 
 It plays no card after the first Basic Pokémon, claims no reward, opens no pack and sends no friend

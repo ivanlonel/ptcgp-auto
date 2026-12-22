@@ -44,6 +44,10 @@ Runtime is Python 3.15+. Dependencies via **uv** (`pyproject.toml`, `uv.lock`); 
 
 ## Known constraints
 
+- Reach a real instance only through `HD-Adb.exe -P 5038`: 5037 is the port of the user's other adb.
+- Close an instance only through its window (`ptcgp_auto.window`). `BstkVMMgr controlvm` on a running one saves its temporary settings, and it no longer starts; `reboot -p` in Android leaves an error box.
+- With the debug bridge off, `screencap` still works, while every other command answers `error: closed`.
+- BlueStacks writes `bluestacks.conf` whenever it likes: read it again instead of keeping it, and expect it half written.
 - prek only checks tracked files: `git add` new files before running it.
 - Give every new module an `__all__` of its own names. Without it, the docs document the names it imports too, and fail on their annotations.
 - After a failed docs build, or to prove a fix, build fresh: `just clean` first. A build over an old one doesn't repeat the warnings of pages that didn't change, and passes.
