@@ -15,10 +15,16 @@ from ptcgp_auto.screen import LANGUAGES, Image, Reader, Sign, decode, encode
 SCREENS: Final = Path(__file__).parent / "screens"
 SIGNS: Final = {
     "authentication": {Sign.OK},
-    "battle_menu": {Sign.VERSUS, Sign.BATTLE_MENU},
+    "battle_auto": {Sign.MENU},
+    "battle_manual": {Sign.MENU, Sign.MANUAL, Sign.SECOND},
+    "battle_menu": {Sign.VERSUS, Sign.SOLO, Sign.BATTLE_MENU},
     "confirm": {Sign.CONFIRM, Sign.MENU, Sign.CLOCK},
+    "decks": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED},
+    "decks_chosen": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED, Sign.CHOSEN},
     "emblem": {Sign.EMBLEM},
     "event": {Sign.START, Sign.BATTLE_MENU},
+    "fight": {Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE},
+    "fight_auto": {Sign.FIGHT, Sign.AUTO_ON, Sign.SUITED, Sign.CLOSE},
     "going_first": {Sign.SETUP, Sign.MENU},
     "going_second": {Sign.SETUP, Sign.SECOND, Sign.MENU},
     "home": {Sign.BATTLE_TAB},
@@ -31,8 +37,10 @@ SIGNS: Final = {
     "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "searching": {Sign.SEARCHING},
-    "solo_menu": {Sign.BATTLE_MENU},
+    "solo_menu": {Sign.STEP_UP, Sign.BATTLE_MENU},
     "splash": {Sign.CONTINUE},
+    "steps": {Sign.STEPS, Sign.OPEN, Sign.DONE, Sign.BATTLE_MENU},
+    "steps_won": {Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU},
     "surrender": {Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK},
     "thanked": {Sign.CLOSE, Sign.WON},
     "thanks": {Sign.THANKS, Sign.CLOSE, Sign.WON},
@@ -114,6 +122,45 @@ def test_a_button_that_says_something_else_is_not_that_button() -> None:
     assert Sign.START not in READER.read(other).signs
 
 
+def test_every_place_of_a_sign_that_scrolls_is_found() -> None:
+    """They come in reading order, also when a row isn't quite level."""
+    decks = screen("decks_chosen")
+    tag = decks[700:750, 60:260].copy()
+    decks[300:900, 60:860] = 0
+    for y, x in ((848, 60), (850, 489), (352, 489), (350, 60)):
+        decks[y : y + 50, x : x + 200] = tag
+
+    seen = READER.read(decks)
+
+    places = [(x // 429, round(y, -2)) for x, y in seen.places[Sign.RECOMMENDED]]
+    assert places == [(0, 400), (1, 400), (0, 900), (1, 900)]
+    assert seen.signs[Sign.RECOMMENDED] == seen.places[Sign.RECOMMENDED][0]
+
+
+def test_only_signs_that_scroll_have_several_places() -> None:
+    """A button that stays where it is has one."""
+    assert READER.read(screen("decks")).places.keys() == {Sign.RECOMMENDED}
+
+
+def test_a_locked_battle_is_not_open() -> None:
+    """The game shows the rewards of a locked one pale, with half their contrast."""
+    pale = screen("steps") // 2 + 120
+
+    seen = READER.read(pale)
+
+    assert Sign.STEPS in seen.signs
+    assert Sign.OPEN not in seen.signs
+
+
+@pytest.mark.parametrize(("shift", "same"), [(0, True), (60, False), (-60, False)])
+def test_a_list_that_scrolled_is_told_from_one_at_its_end(shift: int, *, same: bool) -> None:
+    """A drag at the end of a list changes nothing but, at most, a shade."""
+    before, after = screen("steps_won"), screen("steps_won") + 1
+    after[620:1300] = np.roll(after[620:1300], shift, axis=0)
+
+    assert READER.read(before).shows_the_same(READER.read(after)) is same
+
+
 @pytest.mark.parametrize(
     ("name", "benched"),
     [("our_turn", False), ("their_turn_blue_mat", False), ("opponent_benched", True)],
@@ -168,6 +215,18 @@ def test_a_broken_picture_is_refused(tmp_path: Path, content: bytes) -> None:
     (tmp_path / "pt-BR" / "thanks.png").write_bytes(content)
 
     with pytest.raises(ValueError, match=r"thanks\.png"):
+        Reader(languages=tmp_path)
+
+
+@pytest.mark.parametrize("until", ["[780, 1400]", "[828, 705]", "[901, 1400]"])
+def test_a_place_too_small_for_its_picture_is_refused(tmp_path: Path, until: str) -> None:
+    """A sign that scrolls would never be found there."""
+    shutil.copytree(LANGUAGES, tmp_path, dirs_exist_ok=True)
+    places = tmp_path / "pt-BR" / "signs.toml"
+    text = places.read_text(encoding="utf-8")
+    places.write_text(text.replace("[828, 1400]", until), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"open\.png"):
         Reader(languages=tmp_path)
 
 

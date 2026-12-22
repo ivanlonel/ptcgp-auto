@@ -59,6 +59,19 @@ def test_only_what_the_bot_reads_is_left(
     assert_array_equal(decode((tmp_path / "João" / "blanked.png").read_bytes()), blanked)
 
 
+def test_of_a_list_only_the_signs_are_left(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The decks' names are the player's own, and beside the signs that scroll."""
+    whole = decode((SCREENS / "decks_chosen.png").read_bytes())
+    whole[1190:1210, 60:380] = 200
+    (tmp_path / "whole.png").write_bytes(encode(whole))
+
+    blank(monkeypatch, tmp_path / "whole.png", tmp_path / "blanked.png")
+
+    assert not decode((tmp_path / "blanked.png").read_bytes())[1190:1210].any()
+
+
 def test_a_language_reads_its_own_signs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Otherwise a screenshot in another language would lose what makes it a test screen."""
     with pytest.raises(FileNotFoundError, match="tlh"):
