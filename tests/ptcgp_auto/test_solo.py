@@ -1,5 +1,6 @@
 """Tests for playing the solo battles: which battle, which deck, and when to stop."""
 
+from dataclasses import replace
 from math import inf
 from typing import TYPE_CHECKING, Final
 
@@ -43,18 +44,21 @@ def open_page(bot: Solo) -> None:
         bot.step(now, Seen({Sign.STEPS: (450, 91), Sign.OPEN: (793, 882)}))
 
 
-def play(game: SoloGame, losses: float = inf, limit: int = 40_000) -> list[str]:
+def play(
+    game: SoloGame, losses: float = inf, limit: int = 40_000, deck: int | None = None
+) -> list[str]:
     """
     Let the bot play the game until it stops.
 
     :param game: The game.
     :param losses: After how many losses in a row it stops.
     :param limit: How long it may take, in seconds.
+    :param deck: The number of the deck it is to play with, if not of its own choice.
     :return: What it told, with each battle by its result.
     """
     told: list[str] = []
     series = RANDOM if isinstance(game, RandomGame) else STEP_UP
-    bot = Solo(series, lambda battle: told.append(battle.result), told.append, losses)
+    bot = Solo(series, lambda battle: told.append(battle.result), told.append, losses, deck)
     now = 0
     while (action := bot.step(now, game.look(now))) != Stop():
         assert now < limit, f"it never came to an end: {told}"
@@ -446,6 +450,65 @@ def test_every_battle_is_won_in_the_end(
         assert told.count("won") == battles
 
 
+@pytest.mark.parametrize("tagged", [[False] * 27, [True] * 27], ids=["untagged", "tagged"])
+@pytest.mark.parametrize("deck", [1, 2, 20, 26])
+def test_the_deck_asked_for_plays(deck: int, tagged: list[bool]) -> None:
+    """Whatever the game recommends, and after a loss too."""
+    game = SoloGame(2, tagged, losses=[0])
+
+    assert play(game, deck=deck) == ["lost", "won", "won", "all battles are won"]
+    assert game.played == [(0, deck - 1), (0, deck - 1), (1, deck - 1)]
+    assert game.opened == 1, "the game remembers it"
+
+
+def test_the_deck_asked_for_may_be_the_offered_one() -> None:
+    """Then there is nothing to choose."""
+    game = SoloGame(1, UNTAGGED)
+
+    play(game, deck=5)
+
+    assert game.played == [(0, 4)]
+    assert not game.opened
+
+
+def test_a_deck_that_does_not_exist_ends_it() -> None:
+    """With another one it would play on for hours, and not as asked."""
+    game = SoloGame(1, UNTAGGED)
+
+    assert play(game, deck=6) == ["there is no deck 6"]
+    assert not game.played
+
+
+def test_a_tap_on_the_deck_that_is_lost_is_made_up_for() -> None:
+    """The battle's page shows which deck it is, before anything starts."""
+    game = SoloGame(1, UNTAGGED)
+    game.numb = 1
+
+    play(game, deck=2)
+
+    assert game.played == [(0, 1)]
+    assert game.opened == 2
+
+
+def test_decks_that_have_not_loaded_do_not_lack_one() -> None:
+    """The title shows before them, and that must not end the bot."""
+    bot = Solo(STEP_UP, lambda _: None, lambda _: None, deck=2)
+
+    done = [bot.step(now, see(Sign.DECKS, Sign.CANCEL, Sign.CHOOSE)) for now in range(60)]
+
+    assert Stop() not in done
+
+
+def test_a_deck_whose_number_is_not_seen_is_waited_for() -> None:
+    """The page is still moving in, or something covers it."""
+    bot = Solo(STEP_UP, lambda _: None, lambda _: None, deck=2)
+    open_page(bot)
+    page = see(Sign.FIGHT, Sign.AUTO_ON, Sign.CLOSE)
+
+    assert [bot.step(now, page) for now in range(10)] == [None] * 10
+    assert bot.step(10, replace(page, decks={2: (358, 870)})) == Tap(AT[Sign.FIGHT])
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_it_wins_all_rewards_of_the_random_battles_from_anywhere(page: str) -> None:
     """Each level until nothing is left to win in it, from the first one on."""
@@ -475,6 +538,15 @@ def test_a_random_battle_is_played_with_the_offered_deck() -> None:
 
     assert {deck for _, deck in game.played} == {2}
     assert not game.opened
+
+
+def test_a_random_battle_is_played_with_the_deck_asked_for() -> None:
+    """After a loss, too."""
+    game = RandomGame(decks=9, losses=[0, 3])
+
+    play(game, deck=4)
+
+    assert {deck for _, deck in game.played} == {3}
 
 
 def test_random_battles_can_stop_after_losses_in_a_row() -> None:
@@ -518,15 +590,16 @@ def test_a_random_list_that_has_not_loaded_is_not_won() -> None:
     losses=st.sets(st.integers(0, 30), max_size=12),
     closes=st.sets(st.integers(1, 6000), max_size=4),
     lost_points=st.integers(0, 2),
+    deck=st.none() | st.integers(1, 9),
 )
 def test_all_random_rewards_are_won_in_the_end(
-    losses: set[int], closes: set[int], lost_points: int
+    losses: set[int], closes: set[int], lost_points: int, deck: int | None
 ) -> None:
-    """Whichever battles are lost, and whenever the game closes."""
+    """Whichever battles are lost, whenever the game closes, and whatever deck plays."""
     game = RandomGame(9, losses, closes, lost_points=lost_points)
 
-    told = play(game)
+    told = play(game, deck=deck)
 
     assert told[-1] == "all rewards are won"
     assert all(game.finished(level) for level in range(4))
-    assert {number for _, number in game.played} == {8}
+    assert {number for _, number in game.played} == {8 if deck is None else deck - 1}

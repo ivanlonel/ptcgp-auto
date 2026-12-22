@@ -163,7 +163,7 @@ class _Choice:
         """
         return self.settled or (not self.lost and Sign.SUITED in seen.signs)
 
-    def open(self) -> Tap:
+    def open(self, _: Seen) -> Tap:
         """
         Open the decks. They always open at the top.
 
@@ -212,6 +212,56 @@ class _Choice:
         return next(iter(tags), None)
 
 
+@dataclass(slots=True)
+class _Named:
+    """Takes the deck with a number."""
+
+    number: int
+    """Its number."""
+    tell: Callable[[str], None]
+    """What to do with the news that there is none."""
+    tapped: bool = False
+    """Whether it was tapped among the decks. If that was lost, the battle's page shows it."""
+    scroll: _Scroll = field(default_factory=_Scroll)
+    """The way down the decks."""
+
+    def suits(self, seen: Seen) -> bool:
+        """
+        Tell whether the deck on a battle's page is the one.
+
+        :param seen: What is seen.
+        :return: Whether it is.
+        """
+        return self.number in seen.decks
+
+    def open(self, seen: Seen) -> Tap | None:
+        """
+        Open the decks. They always open at the top.
+
+        :param seen: What is seen of the battle's page.
+        :return: The tap, or ``None`` while the page doesn't show which deck it offers.
+        """
+        self.tapped, self.scroll = False, _Scroll()
+        return Tap(DECK) if seen.decks else None
+
+    def step(self, seen: Seen) -> Action | None:
+        """
+        Go on among the decks.
+
+        :param seen: What is seen.
+        :return: What to do, or ``None`` to wait.
+        """
+        if self.tapped:
+            return _tap(seen, Sign.CHOOSE)
+        if self.number in seen.decks:
+            self.tapped = True
+            return Tap(seen.decks[self.number])
+        if (step := self.scroll.step(seen)) or not seen.decks:
+            return step
+        self.tell(f"there is no deck {self.number}")
+        return Stop()
+
+
 class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
     """Plays a list of solo battles until nothing is left to win."""
 
@@ -221,6 +271,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         report: Callable[[Battle], None],
         tell: Callable[[str], None],
         losses: float = inf,
+        deck: int | None = None,
     ) -> None:
         """
         Get ready for the first battle.
@@ -229,23 +280,36 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param report: What to do with a battle once it is over.
         :param tell: What to do with the reason for stopping.
         :param losses: After how many losses in a row to stop.
+        :param deck: The number of the deck to play with, if the user wants a certain one.
         """
         self._series: Final = series
         self._order: Final = (*ORDER, series.title, series.button, *MENUS)
         self._report: Final = report
         self._tell: Final = tell
         self._losses: Final = losses
+        self._deck: Final = deck
         self._row = 0
         self._opened = False
         self._from_top = False
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
-        self._choice = _Choice(settled=not series.recommends)
+        self._choice = self._choose()
         self._list = _Scroll()
         self._watch: Final = Watch(STUCK)
         self._top: tuple[Sign | None, float] = None, 0
         self._ready = -inf
+
+    def _choose(self, *, lost: bool = False) -> _Choice | _Named:
+        """
+        Get ready to choose the deck for the next battle.
+
+        :param lost: Whether the one that is offered has just lost.
+        :return: What chooses it.
+        """
+        if self._deck is not None:
+            return _Named(self._deck, self._tell)
+        return _Choice(settled=not self._series.recommends, lost=lost)
 
     def step(self, now: float, seen: Seen | Trouble) -> Action | None:
         """
@@ -317,7 +381,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             self._row = self._row + 1 if result is Result.LOST else 0
         # The game shows the page of the battle again. A level may have nothing left to win now.
         self._opened &= self._series.in_order and result is not Result.WON
-        self._choice = _Choice(settled=not self._series.recommends, lost=result is Result.LOST)
+        self._choice = self._choose(lost=result is Result.LOST)
         self._report(Battle(result=result, seconds=seconds))
 
     def _answer(self, now: float, sign: Sign, seen: Seen) -> Action | None:
@@ -355,7 +419,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         if not self._opened:
             return _tap(seen, Sign.CLOSE)  # the user may have left the page of a won one open
         if not self._choice.suits(seen):
-            return self._choice.open()
+            return self._choice.open(seen)
         return _tap(seen, Sign.FIGHT if Sign.AUTO_ON in seen.signs else Sign.AUTO_OFF)
 
     def _climb(self, seen: Seen) -> Action | None:
