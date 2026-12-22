@@ -2,7 +2,7 @@
 
 Plays Pokémon TCG Pocket's online matches on BlueStacks by itself, to win the ones the opponent gives up first.
 
-It plays event matches, and wins the solo step-up battles with the game's own auto-battle. [Usage](usage.md) says how to install and run it, and the [design](design.md) what it does and why. The source code is at https://github.com/ivanlonel/ptcgp-auto.
+It plays event matches, and wins the solo step-up and random battles with the game's own auto-battle. [Usage](usage.md) says how to install and run it, and the [design](design.md) what it does and why. The source code is at https://github.com/ivanlonel/ptcgp-auto.
 
 ```{toctree}
 ---

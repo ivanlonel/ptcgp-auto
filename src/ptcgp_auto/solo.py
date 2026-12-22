@@ -63,7 +63,7 @@ SETTLING: Final[Mapping[Sign, float]] = {
 
 
 @dataclass(frozen=True, slots=True)
-class Series:
+class Series:  # pylint: disable=too-many-instance-attributes  # one per difference
     """A list of solo battles."""
 
     button: Sign
@@ -72,8 +72,12 @@ class Series:
     """What is above it."""
     open: Sign
     """What shows on each battle that is left to play, some way below its middle."""
+    name: str
+    """What to call its battles, when telling the user about them."""
+    goal: str
+    """What the bot plays them for."""
     done: str
-    """What to tell the user once there is none."""
+    """What to say once there is nothing left to play."""
     in_order: bool
     """Whether a battle opens once the one before it is won."""
     recommends: bool
@@ -84,6 +88,8 @@ STEP_UP: Final = Series(
     Sign.STEP_UP,
     Sign.STEPS,
     Sign.OPEN,
+    "step-up battles",
+    "all are won",
     "all battles are won",
     in_order=True,
     recommends=True,
@@ -93,6 +99,8 @@ RANDOM: Final = Series(
     Sign.RANDOM,
     Sign.RANDOMS,
     Sign.UNFINISHED,
+    "random battles",
+    "all rewards are won",
     "all rewards are won",
     in_order=False,
     recommends=False,
