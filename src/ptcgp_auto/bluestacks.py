@@ -166,13 +166,17 @@ class Instance:
         """
         Open its window, and wait until Android has started.
 
-        :raise PhoneError: When it takes too long.
+        :raise PhoneError: When it takes too long, or its program can't be started.
         """
         program, *arguments = self.bluestacks.player
-        # It stays open when the bot ends.
-        os.startfile(  # noqa: S606  # BlueStacks' own program
-            program, arguments=subprocess.list2cmdline([*arguments, "--instance", self.key])
-        )
+        try:
+            # It stays open when the bot ends.
+            os.startfile(  # noqa: S606  # BlueStacks' own program
+                program, arguments=subprocess.list2cmdline([*arguments, "--instance", self.key])
+            )
+        except OSError as error:
+            message = f"{program} can't be started: {error.strerror}"
+            raise PhoneError(message) from error
         deadline = time.monotonic() + self.bluestacks.boot
         while True:
             time.sleep(1)
@@ -348,6 +352,9 @@ class Instance:
             raise PhoneError(message) from error
         except subprocess.CalledProcessError as error:
             raise PhoneError(error.stderr.decode(errors="replace").strip()) from error
+        except OSError as error:
+            message = f"{self.bluestacks.adb[0]} can't be started: {error.strerror}"
+            raise PhoneError(message) from error
 
 
 def _choose(names: Mapping[str, str], wanted: str | None) -> str:
