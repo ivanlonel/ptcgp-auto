@@ -15,17 +15,22 @@ from rich.console import Console
 
 from ptcgp_auto import __version__
 from ptcgp_auto.bluestacks import BlueStacks, SetupError
-from ptcgp_auto.bot import Bot, Match, Result
+from ptcgp_auto.bot import Bot, Result
 from ptcgp_auto.journal import keep_screen, log_match
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader
+from ptcgp_auto.step_up import StepUp
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from ptcgp_auto.screen import Image
+    from ptcgp_auto.bot import Action, Match, Trouble
+    from ptcgp_auto.screen import Image, Seen
+    from ptcgp_auto.step_up import Battle
 
-__all__ = ["event", "main", "make_app"]
+    type _Decide = Callable[[float, Seen | Trouble], Action | None]
+
+__all__ = ["event", "main", "make_app", "step_up"]
 
 Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
 
@@ -33,15 +38,17 @@ Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
 class _Reporter:
     """Tells the user what happens, and keeps it."""
 
-    def __init__(self, console: Console, instance: str) -> None:
+    def __init__(self, console: Console, instance: str, nouns: tuple[str, str]) -> None:
         """
         Start the clock.
 
         :param console: Where to tell it.
         :param instance: The name of the instance the bot plays on.
+        :param nouns: What one thing it plays is called, and several.
         """
         self._console: Final = console
         self._instance: Final = instance
+        self._nouns: Final = nouns
         self._folder: Final = Path(os.environ["LOCALAPPDATA"]) / "ptcgp-auto"
         self._results: Final[Counter[Result]] = Counter()
         self._start: Final = time.monotonic()
@@ -55,11 +62,11 @@ class _Reporter:
         """
         self._console.print(f"{time.strftime('%H:%M:%S')}  {text}", style=style)
 
-    def match(self, match: Match) -> None:
+    def match(self, match: Match | Battle) -> None:
         """
-        Tell how a match went.
+        Tell how a match or a solo battle went.
 
-        :param match: The match.
+        :param match: The match or the battle.
         """
         self._results[match.result] += 1
         line = f"#{self._results.total()} {match.result:<4}  {match.story}"
@@ -79,7 +86,7 @@ class _Reporter:
 
     def end(self) -> None:
         """Sum up, and ring the terminal's bell."""
-        matches = _count(self._results.total(), "match", "matches")
+        matches = _count(self._results.total(), *self._nouns)
         parts = [f"{self._results[result]} {result}" for result in Result if self._results[result]]
         results = f": {', '.join(parts)}" if parts else ""
         self.say(f"{matches} in {(time.monotonic() - self._start) / 60:.0f} min{results}")
@@ -117,30 +124,45 @@ def event(
     :param close: Then close the instance, too.
     :return: The exit code: 1 when the user has to put something right.
     """
-    console = Console(markup=False, emoji=False, highlight=False, soft_wrap=True)
-    try:
-        phone = BlueStacks.installed().instance(instance)
-        reporter = _Reporter(console, phone.name)
-        targets = [
-            _count(target, *noun)
-            for target, noun in ((wins, ("win", "wins")), (matches, ("match", "matches")))
-            if target is not None
-        ]
-        until = f"stops at {' or '.join(targets)}" if targets else "until Ctrl+C"
-        reporter.say(f"{phone.name}, event, waits {wait} s, {until}")
-        bot = Bot(reporter.match, wait, matches or inf, wins or inf)
-        try:
-            play(phone, Reader(), bot.step, reporter.problem)
-        except KeyboardInterrupt:
-            close = False
-        reporter.end()
-    except SetupError as error:
-        Console(stderr=True, markup=False, highlight=False, soft_wrap=True).print(error)
-        return 1
-    if close and not phone.close():
-        reporter.say(f"{phone.name} didn't close", "red")
-        return 1
-    return 0
+    targets = [
+        _count(target, *noun)
+        for target, noun in ((wins, ("win", "wins")), (matches, ("match", "matches")))
+        if target is not None
+    ]
+    until = f"stops at {' or '.join(targets)}" if targets else "until Ctrl+C"
+
+    def start(reporter: _Reporter) -> _Decide:
+        return Bot(reporter.match, wait, matches or inf, wins or inf).step
+
+    nouns = "match", "matches"
+    return _play(instance, f"event, waits {wait} s, {until}", nouns, start, close=close)
+
+
+def step_up(
+    instance: str | None = None,
+    /,
+    *,
+    losses: Target = None,
+    close: Annotated[bool, Parameter(negative=())] = False,
+) -> int:
+    """
+    Win the solo step-up battles with the game's own auto-battle, one after another.
+
+    :param instance: The BlueStacks instance to play on: its name, the last word of it, or any
+        other part that fits no other instance. Not needed for the only one.
+    :param losses: Stop after this many losses in a row. Otherwise it tries until it wins.
+    :param close: Close the instance, too, once it stops.
+    :return: The exit code: 1 when the user has to put something right.
+    """
+    until = "until all are won"
+    if losses is not None:
+        until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
+
+    def start(reporter: _Reporter) -> _Decide:
+        return StepUp(reporter.match, reporter.say, losses or inf).step
+
+    nouns = "battle", "battles"
+    return _play(instance, f"step-up battles, {until}", nouns, start, close=close)
 
 
 def make_app() -> App:
@@ -151,16 +173,54 @@ def make_app() -> App:
     """
     app = App(
         name="ptcgp-auto",
-        help="Play Pokémon TCG Pocket's online matches on BlueStacks by itself.",
+        help="Play Pokémon TCG Pocket's online matches and solo battles on BlueStacks by itself.",
         version=__version__,
     )
     app.command(event, validator=_check)
+    app.command(step_up)
     return app
 
 
 def main() -> None:
     """Run the command line on the process's arguments, and exit with its code."""
     make_app()(sys.argv[1:])
+
+
+def _play(
+    instance: str | None,
+    intro: str,
+    nouns: tuple[str, str],
+    start: Callable[[_Reporter], _Decide],
+    *,
+    close: bool,
+) -> int:
+    """
+    Play until the bot stops, and tell the user about it.
+
+    :param instance: What the user calls the instance to play on.
+    :param intro: What is about to be done.
+    :param nouns: What one thing that is played is called, and several.
+    :param start: Makes the bot, given whom to tell what happens.
+    :param close: Whether to close the instance once the bot stops.
+    :return: The exit code.
+    """
+    console = Console(markup=False, emoji=False, highlight=False, soft_wrap=True)
+    try:
+        phone = BlueStacks.installed().instance(instance)
+        reporter = _Reporter(console, phone.name, nouns)
+        reporter.say(f"{phone.name}, {intro}")
+        try:
+            play(phone, Reader(), start(reporter), reporter.problem)
+        except KeyboardInterrupt:
+            close = False
+        reporter.end()
+    except SetupError as error:
+        Console(stderr=True, markup=False, highlight=False, soft_wrap=True).print(error)
+        return 1
+    if close and not phone.close():
+        reporter.say(f"{phone.name} didn't close", "red")
+        return 1
+    return 0
 
 
 def _check(

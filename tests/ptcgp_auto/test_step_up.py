@@ -142,6 +142,13 @@ def test_it_can_stop_after_losses_in_a_row(lost: list[int], told: list[str]) -> 
     assert play(SoloGame(2, [True, True], losses=lost), losses=3) == told
 
 
+def test_one_loss_is_one_battle() -> None:
+    """It says so without a plural."""
+    game = SoloGame(1, [True], losses=[0])
+
+    assert play(game, losses=1) == ["lost", "lost 1 battle in a row"]
+
+
 def test_a_battle_without_the_auto_battle_gets_it() -> None:
     """The user may have started it by hand, or a crash may have switched it off."""
     game = SoloGame(1, [True], page="battle")

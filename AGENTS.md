@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project
 
-ptcgp-auto plays Pokémon TCG Pocket's online matches on BlueStacks by itself: it puts a Basic Pokémon down, waits for the opponent to give up, and surrenders when they don't. It is public and must work for anyone whose game is in a supported language at 900x1600: nothing about one person's computer or account is built in. Like BlueStacks, it only runs on Windows, and so do its tests.
+ptcgp-auto plays Pokémon TCG Pocket's online matches on BlueStacks by itself: it puts a Basic Pokémon down, waits for the opponent to give up, and surrenders when they don't. It also wins the solo step-up battles with the game's own auto-battle. It is public and must work for anyone whose game is in a supported language at 900x1600: nothing about one person's computer or account is built in. Like BlueStacks, it only runs on Windows, and so do its tests.
 
 **Design**: `docs/design.md`. It is normative: read it before changing behaviour, and amend it in the same change that alters behaviour.
 
