@@ -126,6 +126,15 @@ def test_the_button_that_matters_comes_first(bot: Bot, seen: Seen, expected: Sig
     assert bot.step(0, seen) == tap(expected)
 
 
+def test_an_interrupted_solo_battle_is_given_up(bot: Bot) -> None:
+    """
+    It would stand in the way of the matches, and the bot plays no cards.
+
+    The game asks again until it gets an answer. *No* is left of the *Yes* that the solo bot taps.
+    """
+    assert bot.step(0, see(Sign.RESUME_SOLO)) == Tap((255, 1065))
+
+
 def test_a_pop_up_is_closed_once_it_has_nothing_else_to_offer(bot: Bot) -> None:
     """Its ✕ shows before its buttons do, and closing it then would skip the thanks."""
     done = tell(
