@@ -265,7 +265,7 @@ class Seen:
         :return: Whether both show the same, but for a shade.
         """
         difference = sum(abs(one - two) for one, two in zip(self.scene, other.scene, strict=True))
-        return difference < 2 * len(self.scene)
+        return difference <= 2 * len(self.scene)
 
 
 class Reader:
