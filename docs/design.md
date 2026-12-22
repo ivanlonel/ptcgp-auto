@@ -15,7 +15,7 @@ It comes in stages, each started once the one before works:
 1. Solo step-up battles, with the game's own auto-battle, until all are won.
 1. Solo random battles, with the game's own auto-battle, until all rewards are won.
 
-This page describes the first two.
+This page describes all of them but the ranked matches.
 
 ## What it does in online matches
 
@@ -38,6 +38,7 @@ closed. It looks at the screen about once a second and reacts to what is there:
 | Our first turn (*Encerrar turno*)                                              | Surrenders at once if the opponent is really playing; otherwise waits, then surrenders. It plays nothing. |
 | The result's pages                                                             | Taps through them, and always sends *Valeu!*, after a loss too                                            |
 | *Quer continuar?*, after a crash                                               | Taps *Sim*. The wait goes on.                                                                             |
+| *Deseja retomá-la?*, from a solo battle that was interrupted                   | Taps *Não*, which loses that battle: the bot is here for matches                                          |
 | *Tentar novamente*, or *OK* on the authentication error                        | Taps it, waiting longer after each failure, up to 10 minutes                                              |
 | *Conexão instável*                                                             | Waits: the game reconnects by itself                                                                      |
 | The title screen or a menu                                                     | Goes back to the event                                                                                    |
@@ -100,8 +101,50 @@ After a loss it takes the next one with the tag, and after the last the first ag
 it, the bot keeps the deck it is offered. It chooses among the player's own decks, not the rental
 ones.
 
+With `--deck N` it plays the player's own deck with that number instead, tag or not, after a loss
+too: it reads the number on the battle's page, and if it is another, looks for the deck among the
+player's own and takes it. If there is no such deck, it stops and says so.
+
 **Losses.** The list can't be played past a lost battle, so the bot tries again until it wins. With
 `--losses N` it stops after N losses in a row.
+
+## What it does in solo random battles
+
+```text
+> ptcgp-auto random 1 --deck 3 --close
+12:31:05  BlueStacks App Player 1, random battles, deck 3, until all rewards are won
+12:34:40  #1 won   in 3 min
+12:38:32  #2 lost  in 3 min
+12:42:15  #3 won   in 3 min
+12:42:31  all rewards are won
+```
+
+The game has four levels of these battles, all open from the start, each against a deck it draws. A
+level pays for its first win, and then for points: those scored in all its battles together, lost
+ones too. The bot plays the first level of the list that isn't finished, and ends when all are.
+
+It is the bot of the step-up battles with another list. A battle's page, the battle, its result and
+whatever goes wrong are the same, and it does the same there. What differs:
+
+**The list.** A level is finished when it has both the tick, which it gets for its first win, and a
+counter of rewards that is full, such as *2/2*. The tick alone isn't enough, since rewards for
+points may be left, and nor is the counter, since lost battles can fill it.
+
+**After a battle**, won or lost, the game opens the page of the same level by itself. The bot closes
+it and looks at the list again, because that level may be finished now.
+
+**The deck.** The game recommends none, as it doesn't tell the opponent. `--deck N` works as in the
+step-up battles. Without it the bot keeps the deck the page offers, which is the last one played or
+chosen, after a loss too: against another opponent each time, one loss says little.
+
+**Losses.** With `--losses N` it stops after N losses in a row, whatever their levels. Without it, it
+goes on, as points of lost battles count too.
+
+## When a battle was interrupted
+
+After a crash the game asks whether to go on with the battle. Both solo commands do, whichever solo
+battle it was, and count it. An online match they go on with too, but without playing it.
+`event` goes on with an online match, and gives up a solo battle.
 
 ## When it restarts the game
 
@@ -123,8 +166,9 @@ A match whose result it never saw counts as a match, not as a win. One that was 
 any of it counts by its result, as long as it saw the game look for the opponent. With `--close`,
 it also closes the BlueStacks instance once the number is reached.
 
-Solo step-up battles: with Ctrl+C, once all are won, or after `--losses N` in a row.
-`--close` works in both of the last two cases.
+Solo battles: with Ctrl+C, once all step-up battles or all rewards of the random ones are won, or
+after `--losses N` in a row. `--close` works in both of the last two cases. They also stop
+when there is no deck with the number of `--deck`.
 
 ## How it reads the screen
 
@@ -140,6 +184,10 @@ scrolls by about half a screen at a time, slowly, because a quick swipe would sk
 end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
 reward it found and the deck below the tag, and opens the decks by tapping the place of the deck on a
 battle's page.
+
+A deck's number is white on any colour, so it is read by its digits' shapes alone, in two sizes: among
+the decks and on a battle's page. Whether a level's counter is full needs no reading: the bot compares
+the numbers on both sides of the stroke with each other.
 
 An opponent's Pokémon on the bench shows by its health bar, which is green while it is whole. That
 needs no picture, so it works for any card.
