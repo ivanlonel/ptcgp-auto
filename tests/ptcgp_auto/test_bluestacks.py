@@ -351,12 +351,12 @@ def test_an_instance_opens_and_closes(folder: Path, phone: Instance) -> None:
 def test_an_instance_that_never_gets_ready_is_an_error(
     folder: Path, bluestacks: BlueStacks
 ) -> None:
-    """BlueStacks can fail to start Android, and show why in a box."""
+    """It says what was wrong in the end. BlueStacks itself may show more in a box."""
     (folder / "android").unlink()
     (folder / "mode").write_text("crashed")
     phone = replace(bluestacks, boot=2).instance("Coleção")
 
-    with pytest.raises(PhoneError, match="didn't start"):
+    with pytest.raises(PhoneError, match="unable to connect"):
         phone.open()
 
     assert phone.close()

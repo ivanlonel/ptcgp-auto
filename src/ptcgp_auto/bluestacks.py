@@ -5,7 +5,6 @@ import re
 import subprocess
 import time
 from collections import defaultdict
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final, Self
@@ -175,13 +174,15 @@ class Instance:
             program, arguments=subprocess.list2cmdline([*arguments, "--instance", self.key])
         )
         deadline = time.monotonic() + self.bluestacks.boot
-        while time.monotonic() < deadline:
+        while True:
             time.sleep(1)
-            with suppress(PhoneError):
+            try:
                 self._connect()
+            except PhoneError:
+                if time.monotonic() > deadline:
+                    raise
+            else:
                 return
-        message = f"{self.name} didn't start in {self.bluestacks.boot} seconds"
-        raise PhoneError(message)
 
     def close(self) -> bool:
         """
