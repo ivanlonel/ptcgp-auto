@@ -20,8 +20,8 @@ This page describes the first.
 ## What it does
 
 ```text
-> ptcgp-auto event Ivan3 --wins 5
-12:31:05  Ivan3, event, waits 70 s, stops at 5 wins
+> ptcgp-auto event 1 --wins 5
+12:31:05  BlueStacks App Player 1, event, waits 70 s, stops at 5 wins
 12:32:10  #1 won   opponent quit during turn zero
 12:34:21  #2 lost  waited 70 s, surrendered
 12:35:22  #3 lost  opponent was really playing, surrendered at once
