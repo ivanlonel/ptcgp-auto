@@ -66,7 +66,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.page, self.shows, self.scroll = page, 0, 0
         self.deck = self.marked = len(tagged) - 1
         self.won, self.auto, self.ends, self.left = 0, False, -1, 0
-        self.victory = False
+        self.victory, self.opened = False, 0
         self.played: list[tuple[int, int]] = []
         """The battle and the deck of each one that was played, both counted from 0."""
         self.shown: list[bool] = []
@@ -217,6 +217,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 self.page, self.auto, self.shows = "page", False, now + 1
             case "page", None:
                 assert 820 <= y <= 1240, "the deck isn't there"
+                self.opened += 1
                 self.page, self.scroll, self.marked = "decks", 0, self.deck
             case "decks", None:
                 assert 318 <= y <= 1320, "something covers that place"
