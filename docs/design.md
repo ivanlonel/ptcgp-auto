@@ -99,12 +99,13 @@ After a win the game shows the list again, and after a loss the page of the same
 bot keeps the deck the page offers if it has the tag, and otherwise takes the first one that does.
 After a loss it takes the next one with the tag, and after the last the first again. When none has
 it, the bot keeps the deck it is offered. It chooses among the player's own decks, not the rental
-ones.
+ones. If a rental deck is offered, the game shows those for rent first, so the bot always taps
+*Meus Baralhos* before it looks.
 
 With `--deck N` it plays the player's own deck with that number instead, tag or not, after a loss
 too: it reads the number on the battle's page, and if it is another, looks for the deck among the
-player's own and takes it. If it doesn't find it, going through them twice from the top, it stops and
-says so.
+player's own and takes it. A rental deck has no number, so it is always replaced. If the bot doesn't
+find the deck, going through them twice from the top, it stops and says so.
 
 **Losses.** The list can't be played past a lost battle, so the bot tries again until it wins. With
 `--losses N` it stops after N losses in a row.
@@ -185,8 +186,8 @@ known by its logo.
 The step-up battles and the decks scroll, so their signs are looked for wherever they can be. The bot
 scrolls by about half a screen at a time, slowly, because a quick swipe would skip some. It is at the
 end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
-reward it found and the deck below the tag, and opens the decks by tapping the place of the deck on a
-battle's page.
+reward it found and the deck below the tag, and opens the decks, and among them the player's own, by
+tapping places it knows.
 
 A deck's number is white on any colour, so it is read by its digits' shapes alone, in two sizes: among
 the decks and on a battle's page. Whether a level's counter is full needs no reading: the bot compares

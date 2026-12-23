@@ -25,6 +25,8 @@ SCROLLING: Final = 4
 """How long that takes, until all stands still, in seconds."""
 DECK: Final = (450, 1030)
 """Where a battle's page shows the deck."""
+OWN: Final = (243, 1371)
+"""What shows the player's own decks. If a rental one is offered, those for rent show first."""
 TILE: Final = (300, 50)
 """How far, at most, a deck's tick is right of its tag, and how far above or below it."""
 BATTLE: Final = 1800
@@ -62,6 +64,8 @@ SETTLING: Final[Mapping[Sign, float]] = {
 """How long to let a sign be before answering it, in seconds, when not at once."""
 RETURNING: Final = 15
 """How long to let a list be that only flashes by after a battle, usually for 3 seconds."""
+UNSEEN: Final = 8
+"""After how many looks without a number a deck has none."""
 HIGHEST: Final = 620
 """Where a list begins, and a little: a battle above that can't be tapped."""
 
@@ -232,6 +236,8 @@ class _Named:
     """Its number."""
     tell: Callable[[str], None]
     """What to do with the news that there is none."""
+    unseen: int = 0
+    """How many looks in a row the page has shown no number. A rental deck has none."""
     opened: int = 0
     """How many times the decks were opened. They may have been open, and scrolled, before."""
     tapped: bool = False
@@ -246,16 +252,16 @@ class _Named:
         :param seen: What is seen.
         :return: Whether it is.
         """
+        self.unseen = 0 if seen.decks else self.unseen + 1
         return self.number in seen.decks
 
-    def open(self, seen: Seen) -> Tap | None:
+    def open(self, _: Seen) -> Tap | None:
         """
         Open the decks. They always open at the top.
 
-        :param seen: What is seen of the battle's page.
-        :return: The tap, or ``None`` while the page doesn't show which deck it offers.
+        :return: The tap, or ``None`` while something may cover the number.
         """
-        if not seen.decks:
+        if 0 < self.unseen < UNSEEN:
             return None
         self.opened, self.tapped, self.scroll = self.opened + 1, False, _Scroll()
         return Tap(DECK)
@@ -311,6 +317,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._from_top = False
         self._passes = 0
         self._returning = False
+        self._own = False
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
@@ -349,7 +356,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             return None
         sign = next((sign for sign in self._order if sign in seen.signs), None)
         if sign is not self._top[0]:
-            self._top = sign, now
+            self._top, self._own = (sign, now), False
             self._list, self._choice.scroll = _Scroll(), _Scroll()
         if sign is None or now < self._ready:
             return None
@@ -424,7 +431,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             case Sign.FIGHT:
                 return self._fight(seen)
             case Sign.DECKS:
-                return self._choice.step(seen)
+                own, self._own = self._own, True
+                return self._choice.step(seen) if own else Tap(OWN)
             case self._series.title:
                 return self._climb(seen)
             case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
