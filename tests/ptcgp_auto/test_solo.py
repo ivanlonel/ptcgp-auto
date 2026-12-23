@@ -559,12 +559,19 @@ def test_random_battles_can_stop_after_losses_in_a_row() -> None:
 def test_random_levels_above_what_shows_are_not_forgotten() -> None:
     """The user may have scrolled down, and the last level finished before the others."""
     game = RandomGame(page="list")
-    game.points, game.first = [3, 5, 0, 50], [True, True, False, True]
-    game.scroll = 636 + 334 * 4 + 180 - 860
+    game.points, game.first = [0, 5, 15, 50], [False, True, True, True]
+    game.scroll = 656
 
-    play(game)
+    assert play(game) == ["won", "all rewards are won"]
+    assert [level for level, _ in game.played] == [0]
 
-    assert {level for level, _ in game.played} == {2}
+
+def test_a_level_that_a_lost_battle_finished_is_left_alone() -> None:
+    """The game shows its page again, but there is nothing left to win."""
+    game = RandomGame(losses=[0])
+    game.points, game.first = [2, 5, 15, 50], [True] * 4
+
+    assert play(game) == ["lost", "all rewards are won"]
 
 
 @pytest.mark.parametrize("deaf", [1, 2])
