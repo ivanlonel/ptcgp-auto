@@ -100,7 +100,7 @@ bot keeps the deck the page offers if it has the tag, and otherwise takes the fi
 After a loss it takes the next one with the tag, and after the last the first again. When none has
 it, the bot keeps the deck it is offered. It chooses among the player's own decks, not the rental
 ones. If a rental deck is offered, the game shows those for rent first, so the bot always taps
-*Meus Baralhos* before it looks.
+*Meus Baralhos* before it looks, twice, in case one tap gets lost.
 
 With `--deck N` it plays the player's own deck with that number instead, tag or not, after a loss
 too: it reads the number on the battle's page, and if it is another, looks for the deck among the
@@ -131,7 +131,8 @@ whatever goes wrong are the same, and it does the same there. What differs:
 **The list.** A level is finished when it has both the tick, which it gets for its first win, and a
 counter of rewards that is full, such as *2/2*. The tick alone isn't enough, since rewards for
 points may be left, and nor is the counter, since lost battles can fill it. The bot goes through the
-whole list twice before it says that all rewards are won, because one look can miss a level.
+whole list twice before it says that all rewards are won, because one look can miss a level. While
+neither a tick nor an unfinished level shows, the list hasn't loaded, and it waits.
 
 **After a battle**, won or lost, the game shows the list for some 3 seconds and then opens the page
 of the same level by itself. The bot waits for that page, up to 15 seconds, closes it, and looks at
