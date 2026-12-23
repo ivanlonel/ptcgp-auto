@@ -231,9 +231,9 @@ def test_the_decks_are_looked_at_anew_after_a_restart(bot: Solo) -> None:
     page = see(Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE)
     looks = [
         *[(now, page) for now in range(3)],
-        *[(now, decks((160, 900))) for now in range(3, 10)],
-        *[(now, page) for now in range(10, 14)],
-        *[(now, decks((589, 400))) for now in range(14, 20)],
+        *[(now, decks((160, 900))) for now in range(3, 12)],
+        *[(now, page) for now in range(12, 16)],
+        *[(now, decks((589, 400))) for now in range(16, 24)],
     ]
 
     done = [action for now, seen in looks if (action := bot.step(now, seen))]
@@ -506,6 +506,27 @@ def test_one_look_that_misses_a_number_does_not_end_it() -> None:
         assert play(game, deck=1) == ["won", "all battles are won"], second
 
 
+def test_a_tap_that_is_lost_is_no_search_for_the_deck() -> None:
+    """One look may still miss the number after that."""
+    for lost in range(10, 22):
+        for missed in range(10, 40):
+            game = SoloGame(1, UNTAGGED * 4)
+            game.mute, game.blind = {lost}, {missed}
+
+            assert play(game, deck=1) == ["won", "all battles are won"], (lost, missed)
+
+
+def test_the_decks_are_searched_twice_from_their_top() -> None:
+    """Neither a search from further down counts, nor one twice because it took two taps to end."""
+    for second in range(120):
+        scrolled, stuck = SoloGame(1, UNTAGGED * 2), SoloGame(1, UNTAGGED * 2)
+        scrolled.page, scrolled.scroll, scrolled.blind = "decks", 2000, {second}
+        stuck.blind, stuck.mute = set(range(20, 35)), {second}
+
+        assert play(scrolled, deck=1) == ["won", "all battles are won"], second
+        assert play(stuck, deck=1) == ["won", "all battles are won"], second
+
+
 def test_a_tap_on_the_deck_that_is_lost_is_made_up_for() -> None:
     """The battle's page shows which deck it is, before anything starts."""
     game = SoloGame(1, UNTAGGED)
@@ -535,6 +556,31 @@ def test_the_deck_asked_for_replaces_a_rental_one(tagged: list[bool]) -> None:
     play(game, deck=6)
 
     assert game.played == [(0, 5)]
+
+
+@pytest.mark.parametrize("deck", [None, 2])
+def test_a_rental_deck_never_plays_whatever_goes_wrong(deck: int | None) -> None:
+    """One tap may be lost, or the game close, at any time on the way."""
+    for second in range(60):
+        lost, closed = SoloGame(1, [False, True, False]), SoloGame(1, [False, True, False])
+        lost.rental = closed.rental = True
+        lost.mute, closed.closes = {second}, {second}
+
+        play(lost, deck=deck, limit=400)
+        play(closed, deck=deck, limit=500)
+
+        assert lost.played == closed.played == [(0, 1)], second
+
+
+def test_a_number_that_shows_late_does_not_open_the_decks_again() -> None:
+    """The bot has just waited for one that a rental deck doesn't have."""
+    game = SoloGame(1, UNTAGGED * 2)
+    game.rental, game.late = True, 4
+
+    play(game, deck=6, limit=9000)
+
+    assert game.played == [(0, 5)]
+    assert game.opened == 1
 
 
 def test_a_number_that_something_covers_for_a_moment_is_waited_for() -> None:
@@ -626,6 +672,27 @@ def test_one_look_that_misses_a_level_does_not_end_it(level: int) -> None:
         game.blind = {second}
 
         assert play(game) == ["won", "all rewards are won"], second
+
+
+@pytest.mark.parametrize("scroll", [0, 656])
+def test_a_tap_that_is_lost_is_no_search_for_a_level(scroll: int) -> None:
+    """Nor is a search that began further down, where the user had left the list."""
+    for second in range(90):
+        game = RandomGame(page="list" if scroll else "title")
+        game.points, game.first = [2, 5, 15, 50], [True] * 4
+        game.scroll = scroll
+        game.mute, game.blind = {second}, {second} if scroll else {15}
+
+        assert play(game) == ["won", "all rewards are won"], second
+
+
+def test_levels_that_load_late_are_not_missed() -> None:
+    """On a slow connection they may do so each time."""
+    game = RandomGame()
+    game.points, game.first = [2, 5, 15, 50], [True] * 4
+    game.late = 7
+
+    assert play(game) == ["won", "all rewards are won"]
 
 
 def test_a_level_may_be_missed_before_and_after_a_battle() -> None:

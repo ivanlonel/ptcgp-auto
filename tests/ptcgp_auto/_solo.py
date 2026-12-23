@@ -77,6 +77,10 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.rental, self.own = False, True
         self.blind: AbstractSet[int] = frozenset()
         """When a look misses the flags of the levels and the numbers of the decks."""
+        self.mute: AbstractSet[int] = frozenset()
+        """When a tap is lost."""
+        self.late = 0
+        """How many seconds a page shows without its numbers and levels."""
         self.played: list[tuple[int, int]] = []
         """The battle and the deck of each one that was played, both counted from 0."""
         self.shown: list[bool] = []
@@ -97,11 +101,13 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         if now < self.shows:
             return Seen({})
         seen = self.show()
-        if now not in self.blind:
+        late = now < self.shows + self.late
+        if now not in self.blind and not late:
             return seen
         signs, places = dict(seen.signs), dict(seen.places)
-        signs.pop(Sign.UNFINISHED, None)
-        places.pop(Sign.UNFINISHED, None)
+        for sign in [Sign.UNFINISHED, Sign.DONE] if late else [Sign.UNFINISHED]:
+            signs.pop(sign, None)
+            places.pop(sign, None)
         return replace(seen, signs=signs, places=places, decks={})
 
     def show(self) -> Seen:
@@ -231,7 +237,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 rows = (len(self.tagged) + 2) // 2
                 size = CARD * self.battles + 180 if "list" in self.page else ROW * rows
                 self.scroll = max(0, min(self.scroll + start - end + 150, size - 860))
-            case Tap(point):
+            case Tap(point) if now not in self.mute:
                 shown = self.look(now)
                 assert isinstance(shown, Seen)
                 signs = [sign for sign, place in AT.items() if place == point]

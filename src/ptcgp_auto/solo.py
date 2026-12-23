@@ -27,6 +27,8 @@ DECK: Final = (450, 1030)
 """Where a battle's page shows the deck."""
 OWN: Final = (243, 1371)
 """What shows the player's own decks. If a rental one is offered, those for rent show first."""
+TAPS: Final = 2
+"""How many times to tap that: nothing shows whether it worked."""
 TILE: Final = (300, 50)
 """How far, at most, a deck's tick is right of its tag, and how far above or below it."""
 BATTLE: Final = 1800
@@ -238,8 +240,10 @@ class _Named:
     """What to do with the news that there is none."""
     unseen: int = 0
     """How many looks in a row the page has shown no number. A rental deck has none."""
-    opened: int = 0
-    """How many times the decks were opened. They may have been open, and scrolled, before."""
+    from_top: bool = False
+    """Whether the bot opened the decks. If the user did, they may be scrolled."""
+    passes: int = 0
+    """How many times all decks were looked at, from the first one to the last."""
     tapped: bool = False
     """Whether it was tapped among the decks. If that was lost, the battle's page shows it."""
     scroll: _Scroll = field(default_factory=_Scroll)
@@ -263,7 +267,7 @@ class _Named:
         """
         if 0 < self.unseen < UNSEEN:
             return None
-        self.opened, self.tapped, self.scroll = self.opened + 1, False, _Scroll()
+        self.unseen, self.from_top, self.tapped, self.scroll = 0, True, False, _Scroll()
         return Tap(DECK)
 
     def step(self, seen: Seen) -> Action | None:
@@ -280,7 +284,8 @@ class _Named:
             return Tap(seen.decks[self.number])
         if (step := self.scroll.step(seen)) or not seen.decks:
             return step
-        if self.opened <= 1:  # a look may have missed it
+        self.passes, self.from_top = self.passes + self.from_top, False
+        if self.passes <= 1:  # a look may have missed it
             return _tap(seen, Sign.CANCEL)
         self.tell(f"there is no deck {self.number}")
         return Stop()
@@ -317,7 +322,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._from_top = False
         self._passes = 0
         self._returning = False
-        self._own = False
+        self._own = 0
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
@@ -356,7 +361,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             return None
         sign = next((sign for sign in self._order if sign in seen.signs), None)
         if sign is not self._top[0]:
-            self._top, self._own = (sign, now), False
+            self._top, self._own = (sign, now), 0
             self._list, self._choice.scroll = _Scroll(), _Scroll()
         if sign is None or now < self._ready:
             return None
@@ -431,8 +436,9 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             case Sign.FIGHT:
                 return self._fight(seen)
             case Sign.DECKS:
-                own, self._own = self._own, True
-                return self._choice.step(seen) if own else Tap(OWN)
+                self._own += 1
+                # Twice, as one tap can get lost. More of them change nothing.
+                return Tap(OWN) if self._own <= TAPS else self._choice.step(seen)
             case self._series.title:
                 return self._climb(seen)
             case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
@@ -464,6 +470,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         if self._series.open in seen.signs:
             self._opened = True
             return Tap((SCROLL.start[0], max(seen.signs[self._series.open][1] - 100, HIGHEST)))
+        if not self._series.in_order and Sign.DONE not in seen.signs:
+            return None  # each level shows one or the other once it has loaded
         if step := self._list.step(seen):
             return step
         self._passes, self._from_top = self._passes + self._from_top, False
