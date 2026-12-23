@@ -73,7 +73,10 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.deck = self.marked = len(tagged) - 1
         self.won, self.auto, self.ends, self.left = 0, False, -1, 0
         self.victory, self.opened, self.deaf, self.numb = False, 0, 0, 0
-        self.card = 0
+        self.card, self.flash = 0, 3
+        self.rental, self.own = False, True
+        self.blind: AbstractSet[int] = frozenset()
+        """When a look misses the flags of the levels and the numbers of the decks."""
         self.played: list[tuple[int, int]] = []
         """The battle and the deck of each one that was played, both counted from 0."""
         self.shown: list[bool] = []
@@ -91,7 +94,15 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         if self.page == "closed":
             return Trouble.GAME_CLOSED
         self.pass_time(now)
-        return Seen({}) if now < self.shows else self.show()
+        if now < self.shows:
+            return Seen({})
+        seen = self.show()
+        if now not in self.blind:
+            return seen
+        signs, places = dict(seen.signs), dict(seen.places)
+        signs.pop(Sign.UNFINISHED, None)
+        places.pop(Sign.UNFINISHED, None)
+        return replace(seen, signs=signs, places=places, decks={})
 
     def show(self) -> Seen:
         """
@@ -105,10 +116,14 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             case "other list":
                 signs = [self.TITLES["other list"], Sign.BATTLE_MENU]
             case "decks":
-                seen = self.scrolled([Sign.DECKS, Sign.CANCEL, Sign.CHOOSE], self.tiles())
-                return replace(seen, decks=self.numbers())
+                seen = self.scrolled(
+                    [Sign.DECKS, Sign.CANCEL, Sign.CHOOSE], self.tiles() if self.own else {}
+                )
+                return replace(seen, decks=self.numbers() if self.own else {})
             case "page":
                 signs = [Sign.FIGHT, Sign.CLOSE, Sign.AUTO_ON if self.auto else Sign.AUTO_OFF]
+                if self.rental:
+                    return see(*signs)
                 signs += [Sign.SUITED] if self.tagged[self.deck] else []
                 return replace(see(*signs), decks={self.deck + 1: (358, 870)})
             case "battle":
@@ -157,7 +172,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             for slot in range(1, len(self.tagged) + 1)
         ]
         tags = [(x + 160, y) for (x, y), tag in zip(tops, self.tagged, strict=True) if tag]
-        x, y = tops[self.marked]
+        x, y = tops[self.marked] if self.marked >= 0 else (0, 0)
         return {
             Sign.RECOMMENDED: [(x, y) for x, y in tags if 331 <= y <= 1227],
             Sign.CHOSEN: [(x + 419, y + 12)] if 336 <= y + 12 <= 1302 else [],
@@ -181,7 +196,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
 
         :param now: The time.
         """
-        if self.page == "list flashing by" and now >= self.shows + 3:
+        if self.page == "list flashing by" and now >= self.shows + self.flash:
             self.page, self.auto, self.shows = "page", False, now + 1
         going_on = self.ends >= 0
         if self.page == "battle" and self.auto and now >= self.ends >= 0:
@@ -240,12 +255,12 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 assert self.auto, "nobody would play it"
                 self.played.append((self.card, self.deck))
                 self.page, self.shows, self.ends = "battle", now + 13, now + 200
-            case "page", Sign.AUTO_OFF:
-                self.auto = True
-            case "battle", Sign.MANUAL:
+            case ("page", Sign.AUTO_OFF) | ("battle", Sign.MANUAL):
                 self.auto = True
             case "decks", Sign.CHOOSE:
-                self.deck, self.page, self.shows = self.marked, "page", now + 1
+                if self.marked >= 0:
+                    self.deck, self.rental = self.marked, False
+                self.page, self.shows = "page", now + 1
             case _, Sign.TITLE if self.ends >= 0:
                 self.page, self.shows = "interrupted", now + 3
             case _, Sign.RESUME_SOLO:
@@ -258,7 +273,9 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 self.page, self.shows, self.scroll = self.BUTTONS[sign], now + 1, 0
             case _, Sign() if sign in LEADS:
                 self.page, wait = LEADS[sign]
-                self.shows, self.scroll = now + wait, 0
+                self.shows = now + wait
+                if sign is not Sign.CLOSE:  # the list is still where it was
+                    self.scroll = 0
             case _:
                 pytest.fail(f"{sign} is of no use on the {self.page}")
 
@@ -279,7 +296,10 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             case "page":
                 assert 820 <= y <= 1240, "the deck isn't there"
                 self.opened += 1
-                self.page, self.scroll, self.marked = "decks", 0, self.deck
+                self.page, self.scroll, self.own = "decks", 0, not self.rental
+                self.marked = -1 if self.rental else self.deck
+            case "decks" if point == (243, 1371):
+                self.own = True
             case "decks":
                 assert 318 <= y <= 1320, "something covers that place"
                 if self.numb:

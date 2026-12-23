@@ -1,7 +1,6 @@
 """Tests for the command line."""
 
 import json
-from dataclasses import replace
 from functools import partial
 from itertools import count, pairwise
 from pathlib import Path
@@ -17,6 +16,7 @@ from ptcgp_auto.cli import main
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader, Sign, decode
 from tests.ptcgp_auto._game import see
+from tests.ptcgp_auto._solo import RandomGame, SoloGame
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -246,16 +246,18 @@ def test_it_says_how_it_will_play_solo_battles(
     assert code == 0
 
 
-@pytest.mark.parametrize("command", ["step-up", "random"])
+@pytest.mark.parametrize(
+    ("command", "game"), [("step-up", SoloGame(1, [False] * 5)), ("random", RandomGame(5))]
+)
 def test_a_deck_that_does_not_exist_is_told(
-    run: Run, monkeypatch: pytest.MonkeyPatch, command: str
+    run: Run, monkeypatch: pytest.MonkeyPatch, command: str, game: SoloGame
 ) -> None:
     """Instead of playing with another."""
-    decks = replace(see(Sign.DECKS, Sign.CANCEL), decks={1: (544, 419)})
 
     def no_such_deck(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
         now = 0
-        while decide(now, decks) != Stop():
+        while (action := decide(now, game.look(now))) != Stop():
+            game.take(now, action)
             now += 1
 
     monkeypatch.setattr("ptcgp_auto.cli.play", no_such_deck)

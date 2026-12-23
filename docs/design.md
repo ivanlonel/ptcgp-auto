@@ -103,7 +103,8 @@ ones.
 
 With `--deck N` it plays the player's own deck with that number instead, tag or not, after a loss
 too: it reads the number on the battle's page, and if it is another, looks for the deck among the
-player's own and takes it. If there is no such deck, it stops and says so.
+player's own and takes it. If it doesn't find it, going through them twice from the top, it stops and
+says so.
 
 **Losses.** The list can't be played past a lost battle, so the bot tries again until it wins. With
 `--losses N` it stops after N losses in a row.
@@ -128,10 +129,12 @@ whatever goes wrong are the same, and it does the same there. What differs:
 
 **The list.** A level is finished when it has both the tick, which it gets for its first win, and a
 counter of rewards that is full, such as *2/2*. The tick alone isn't enough, since rewards for
-points may be left, and nor is the counter, since lost battles can fill it.
+points may be left, and nor is the counter, since lost battles can fill it. The bot goes through the
+whole list twice before it says that all rewards are won, because one look can miss a level.
 
-**After a battle**, won or lost, the game opens the page of the same level by itself. The bot closes
-it and looks at the list again, because that level may be finished now.
+**After a battle**, won or lost, the game shows the list for some 3 seconds and then opens the page
+of the same level by itself. The bot waits for that page, up to 15 seconds, closes it, and looks at
+the list again, because that level may be finished now.
 
 **The deck.** The game recommends none, as it doesn't tell the opponent. `--deck N` works as in the
 step-up battles. Without it the bot keeps the deck the page offers, which is the last one played or
