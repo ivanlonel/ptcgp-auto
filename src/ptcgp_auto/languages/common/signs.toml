@@ -17,13 +17,13 @@ at = [60, 1556]
 [close] # the ✕ under a pop-up
 at = [420, 1478]
 
-[done] # the faint tick on a step-up battle that was won; it scrolls with the list
+[done] # the faint tick on a solo battle that was won, but for its end: the list's handle can hide that
 at = [694, 600]
-until = [858, 1480]
+until = [812, 1480]
 
 [menu] # the ☰ of a match
 at = [42, 1297]
 
-[unfinished] # the flag beside a random level's counter; higher up, the level's tick may be cut off
-at = [377, 643]
+[unfinished] # the flag beside a random level's counter; higher up, a shadow can hide the level's tick
+at = [377, 675]
 until = [433, 1335]

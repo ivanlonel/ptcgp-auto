@@ -182,6 +182,25 @@ def test_a_level_that_was_never_won_is_not_finished() -> None:
     )
 
 
+def test_a_tick_shows_beside_the_handle_of_the_list() -> None:
+    """For some seconds after a scroll the game shows one, which can hide the end of a tick."""
+    scrolled = screen("randoms_finished")
+    scrolled[:, 805:] = 245
+
+    assert Sign.UNFINISHED not in READER.read(scrolled).signs
+
+
+def test_a_level_in_the_shadow_above_the_list_is_left_for_another_look() -> None:
+    """Its tick can't be seen there, so it may be finished."""
+    shaded = screen("randoms_end")
+    shaded[598:1180] = shaded[898:1480].copy()  # the counter that was at 967 is now at 667
+    shaded[1180:1480] = 245
+
+    places = READER.read(shaded).places.get(Sign.UNFINISHED, ())
+
+    assert [y for _, y in places] == pytest.approx([1001], abs=3)
+
+
 def test_a_level_whose_counter_has_not_loaded_is_not_finished() -> None:
     """Two numbers that aren't there are not the same."""
     loading = screen("randoms_finished")
