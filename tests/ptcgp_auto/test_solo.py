@@ -136,11 +136,16 @@ def test_a_list_is_only_at_its_end_if_a_scroll_changed_nothing(bot: Solo) -> Non
     won = see(Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU)
     battle = see(Sign.MENU)
 
-    done = [bot.step(now, battle if 6 <= now < 9 else won) for now in range(27)]
+    done = [bot.step(now, battle if 6 <= now < 9 else won) for now in range(37)]
 
-    assert [now for now, action in enumerate(done) if action] == [5, 14, 18, 22, 26]
-    assert done[22] != Stop()
-    assert done[26] == Stop()
+    assert [now for now, action in enumerate(done) if action] == [5, 24, 28, 32, 36]
+    assert done[32] != Stop()
+    assert done[36] == Stop()
+
+
+def test_the_decks_may_come_in_before_their_tags(bot: Solo) -> None:
+    """They are looked at once all shows, or the one with the tag would be scrolled past."""
+    assert bot.step(0, see(Sign.DECKS, Sign.CANCEL, Sign.CHOOSE)) is None
 
 
 def test_the_list_is_searched_again_from_its_top(bot: Solo) -> None:
@@ -479,6 +484,26 @@ def test_a_deck_that_does_not_exist_ends_it() -> None:
     assert not game.played
 
 
+@pytest.mark.parametrize("scroll", [0, 2000])
+def test_the_deck_asked_for_is_found_from_among_the_decks(scroll: int) -> None:
+    """The user may have left them open, and scrolled past it."""
+    for game in SoloGame(1, UNTAGGED * 4), RandomGame(20):
+        game.page, game.scroll = "decks", scroll
+
+        play(game, deck=2)
+
+        assert {deck for _, deck in game.played} == {1}
+
+
+def test_one_look_that_misses_a_number_does_not_end_it() -> None:
+    """The decks are looked at once more before the bot says that there is none."""
+    for second in range(90):
+        game = SoloGame(1, UNTAGGED * 4)
+        game.blind = {second}
+
+        assert play(game, deck=1) == ["won", "all battles are won"], second
+
+
 def test_a_tap_on_the_deck_that_is_lost_is_made_up_for() -> None:
     """The battle's page shows which deck it is, before anything starts."""
     game = SoloGame(1, UNTAGGED)
@@ -564,6 +589,46 @@ def test_random_levels_above_what_shows_are_not_forgotten() -> None:
 
     assert play(game) == ["won", "all rewards are won"]
     assert [level for level, _ in game.played] == [0]
+
+
+@pytest.mark.parametrize("level", range(4))
+def test_one_look_that_misses_a_level_does_not_end_it(level: int) -> None:
+    """The first two only show at the top of the list, and something may cover them there."""
+    for second in range(90):
+        game = RandomGame()
+        game.points, game.first = [3, 5, 15, 50], [True] * 4
+        game.points[level] -= 1
+        game.blind = {second}
+
+        assert play(game) == ["won", "all rewards are won"], second
+
+
+def test_a_level_may_be_missed_before_and_after_a_battle() -> None:
+    """Once in each search is not twice in one."""
+    for second in range(235, 330):
+        game = RandomGame()
+        game.points, game.first = [2, 4, 15, 50], [True] * 4
+        game.blind = {15, second}
+
+        assert play(game) == ["won", "won", "all rewards are won"], second
+
+
+@pytest.mark.parametrize("scroll", range(0, 660, 20))
+def test_a_level_is_opened_wherever_it_shows(scroll: int) -> None:
+    """The user may have left the list anywhere, with a level half covered."""
+    game = RandomGame(page="list")
+    game.scroll = scroll
+
+    assert play(game, losses=1)[-1] == "all rewards are won"
+
+
+@pytest.mark.parametrize("flash", [3, 6, 10])
+def test_a_list_that_flashes_by_slowly_is_left_alone(flash: int) -> None:
+    """A tap on it would be lost, and the level that is finished played again."""
+    game = RandomGame()
+    game.flash = flash
+
+    assert len(play(game)) == 25 + 1
 
 
 def test_a_level_that_a_lost_battle_finished_is_left_alone() -> None:

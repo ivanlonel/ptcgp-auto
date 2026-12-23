@@ -55,11 +55,15 @@ SETTLING: Final[Mapping[Sign, float]] = {
     Sign.CLOSE: REACTION,  # shows before the rest of its pop-up does
     Sign.FIGHT: REACTION,  # so may this, before the deck's tag
     Sign.DECKS: REACTION,  # and this
-    Sign.STEPS: 5,  # after a loss it only flashes by
-    Sign.RANDOMS: 5,  # after any battle this one does
+    Sign.STEPS: 5,  # may still be loading
+    Sign.RANDOMS: 5,  # so may this
     Sign.BATTLE_MENU: 10,  # is all that shows while a page loads
 }
 """How long to let a sign be before answering it, in seconds, when not at once."""
+RETURNING: Final = 15
+"""How long to let a list be that only flashes by after a battle, usually for 3 seconds."""
+HIGHEST: Final = 620
+"""Where a list begins, and a little: a battle above that can't be tapped."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +232,8 @@ class _Named:
     """Its number."""
     tell: Callable[[str], None]
     """What to do with the news that there is none."""
+    opened: int = 0
+    """How many times the decks were opened. They may have been open, and scrolled, before."""
     tapped: bool = False
     """Whether it was tapped among the decks. If that was lost, the battle's page shows it."""
     scroll: _Scroll = field(default_factory=_Scroll)
@@ -249,8 +255,10 @@ class _Named:
         :param seen: What is seen of the battle's page.
         :return: The tap, or ``None`` while the page doesn't show which deck it offers.
         """
-        self.tapped, self.scroll = False, _Scroll()
-        return Tap(DECK) if seen.decks else None
+        if not seen.decks:
+            return None
+        self.opened, self.tapped, self.scroll = self.opened + 1, False, _Scroll()
+        return Tap(DECK)
 
     def step(self, seen: Seen) -> Action | None:
         """
@@ -266,6 +274,8 @@ class _Named:
             return Tap(seen.decks[self.number])
         if (step := self.scroll.step(seen)) or not seen.decks:
             return step
+        if self.opened <= 1:  # a look may have missed it
+            return _tap(seen, Sign.CANCEL)
         self.tell(f"there is no deck {self.number}")
         return Stop()
 
@@ -299,6 +309,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._row = 0
         self._opened = False
         self._from_top = False
+        self._passes = 0
+        self._returning = False
         self._began: float | None = None
         self._over: float | None = None
         self._result = Result.UNKNOWN
@@ -339,7 +351,10 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         if sign is not self._top[0]:
             self._top = sign, now
             self._list, self._choice.scroll = _Scroll(), _Scroll()
-        if sign is None or now < self._ready or now - self._top[1] < SETTLING.get(sign, 0):
+        if sign is None or now < self._ready:
+            return None
+        returning = self._returning and sign is self._series.title
+        if now - self._top[1] < (RETURNING if returning else SETTLING.get(sign, 0)):
             return None
         self._from_top |= sign is self._series.button
         action = self._answer(now, sign, seen)
@@ -389,6 +404,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
             self._row = self._row + 1 if result is Result.LOST else 0
         # The game shows the page of the battle again. A level may have nothing left to win now.
         self._opened &= self._series.in_order and result is not Result.WON
+        self._returning = not self._series.in_order or result is not Result.WON
         self._choice = self._choose(lost=result is Result.LOST)
         self._report(Battle(result=result, seconds=seconds))
 
@@ -423,7 +439,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen.
         :return: The tap that brings it closer, if there is one.
         """
-        self._from_top = False
+        self._passes, self._returning = 0, False
         if not self._opened:
             return _tap(seen, Sign.CLOSE)  # the user may have left the page of a won one open
         if not self._choice.suits(seen):
@@ -439,10 +455,12 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         """
         if self._series.open in seen.signs:
             self._opened = True
-            return Tap((SCROLL.start[0], seen.signs[self._series.open][1] - 100))
+            return Tap((SCROLL.start[0], max(seen.signs[self._series.open][1] - 100, HIGHEST)))
         if step := self._list.step(seen):
             return step
-        if Sign.DONE in seen.signs and (self._from_top or self._series.in_order):
+        self._passes, self._from_top = self._passes + self._from_top, False
+        # In a list without an order, a look may have missed a level that no longer shows.
+        if Sign.DONE in seen.signs and (self._passes > 1 or self._series.in_order):
             self._tell(self._series.done)
             return Stop()
         return _tap(seen, Sign.BATTLE_MENU)  # and back, to its top
