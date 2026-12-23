@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action
     from ptcgp_auto.screen import Point
 
+OWN: Final = Tap((243, 1371))
+"""What shows the player's own decks, before anything else is done there."""
 UNTAGGED: Final = [False] * 5
 PAGES: Final = ["title", "home", "battle menu", "solo menu", "list", "other list", "page"]
 """Where the user may have left the game."""
@@ -203,11 +205,11 @@ def test_the_deck_is_looked_at_again_for_each_battle(bot: Solo) -> None:
     ticked = Seen({**tagged.signs, Sign.CHOSEN: (419, 912)}, places=tagged.places)
     open_page(bot)
 
-    looks = [*[page] * 5, *[ticked] * 5, *[page] * 5, see(Sign.MENU), *[page] * 5]
+    looks = [*[page] * 5, *[ticked] * 7, *[page] * 5, see(Sign.MENU), *[page] * 5]
     done = [action for now, seen in enumerate(looks) if (action := bot.step(now, seen))]
 
     deck = Tap((450, 1030))
-    assert [action for action in done if action != Tap(AT[Sign.CHOOSE])] == [
+    assert [action for action in done if action not in {OWN, Tap(AT[Sign.CHOOSE])}] == [
         *[deck, deck],
         *[Tap(AT[Sign.FIGHT])] * 2,
         *[deck, deck],
@@ -229,9 +231,9 @@ def test_the_decks_are_looked_at_anew_after_a_restart(bot: Solo) -> None:
     page = see(Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE)
     looks = [
         *[(now, page) for now in range(3)],
-        *[(now, decks((160, 900))) for now in range(3, 8)],
-        *[(now, page) for now in range(8, 12)],
-        *[(now, decks((589, 400))) for now in range(12, 16)],
+        *[(now, decks((160, 900))) for now in range(3, 10)],
+        *[(now, page) for now in range(10, 14)],
+        *[(now, decks((589, 400))) for now in range(14, 20)],
     ]
 
     done = [action for now, seen in looks if (action := bot.step(now, seen))]
@@ -392,7 +394,7 @@ def test_a_button_that_does_not_show_is_waited_for(bot: Solo, sign: Sign) -> Non
     """Something may cover it for a moment, and that must not end the bot."""
     done = [bot.step(now, see(sign)) for now in range(60)]
 
-    assert not any(isinstance(action, Tap) for action in done)
+    assert not any(isinstance(action, Tap) for action in done if action != OWN)
 
 
 def test_after_a_battle_it_is_impatient_again(bot: Solo) -> None:
@@ -524,14 +526,37 @@ def test_decks_that_have_not_loaded_do_not_lack_one() -> None:
     assert Stop() not in done
 
 
-def test_a_deck_whose_number_is_not_seen_is_waited_for() -> None:
-    """The page is still moving in, or something covers it."""
+@pytest.mark.parametrize("tagged", [[False] * 9, [False] * 8 + [True]], ids=["untagged", "tagged"])
+def test_the_deck_asked_for_replaces_a_rental_one(tagged: list[bool]) -> None:
+    """A rental deck has no number, and the decks open among the others for rent."""
+    game = SoloGame(1, tagged)
+    game.rental = True
+
+    play(game, deck=6)
+
+    assert game.played == [(0, 5)]
+
+
+def test_a_number_that_something_covers_for_a_moment_is_waited_for() -> None:
+    """The game shows that it is loading there, right after the battle was started."""
     bot = Solo(STEP_UP, lambda _: None, lambda _: None, deck=2)
     open_page(bot)
     page = see(Sign.FIGHT, Sign.AUTO_ON, Sign.CLOSE)
+    shown = replace(page, decks={2: (358, 870)})
 
-    assert [bot.step(now, page) for now in range(10)] == [None] * 10
-    assert bot.step(10, replace(page, decks={2: (358, 870)})) == Tap(AT[Sign.FIGHT])
+    done = [bot.step(now, shown if now % 7 == 3 else page) for now in range(60)]
+
+    assert {action for action in done if action} == {Tap(AT[Sign.FIGHT])}
+
+
+def test_a_recommended_deck_replaces_a_rental_one() -> None:
+    """The user may have played with one, but the bot chooses among the user's own."""
+    game = SoloGame(1, [False, True, False])
+    game.rental = True
+
+    play(game)
+
+    assert game.played == [(0, 1)]
 
 
 @pytest.mark.parametrize("page", PAGES)
