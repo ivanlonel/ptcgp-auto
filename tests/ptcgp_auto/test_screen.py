@@ -41,6 +41,7 @@ SIGNS: Final = {
     "randoms": {Sign.RANDOMS, Sign.UNFINISHED, Sign.DONE, Sign.BATTLE_MENU},
     "randoms_end": {Sign.RANDOMS, Sign.UNFINISHED, Sign.BATTLE_MENU},
     "randoms_finished": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
+    "randoms_won": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "searching": {Sign.SEARCHING},
@@ -162,8 +163,13 @@ def test_a_locked_battle_is_not_open() -> None:
 
 @pytest.mark.parametrize(
     ("name", "levels"),
-    [("randoms", [1208]), ("randoms_end", [967, 1301]), ("randoms_finished", [])],
-    ids=["1/1 and 1/2", "0/4 and 0/5", "1/1 and 2/2"],
+    [
+        ("randoms", [1208]),
+        ("randoms_end", [967, 1301]),
+        ("randoms_finished", []),
+        ("randoms_won", []),
+    ],
+    ids=["1/1 and 1/2", "0/4 and 0/5", "1/1 and 2/2", "4/4 and 5/5"],
 )
 def test_a_level_with_a_full_counter_is_finished(name: str, levels: list[int]) -> None:
     """The tick isn't enough: the game shows it once the level was won."""
