@@ -214,7 +214,8 @@ It uses BlueStacks' own adb with a server of its own, on port 5038, so that it n
 of another adb. That server keeps running when the bot ends.
 
 BlueStacks has no command to close an instance. The bot closes the window and confirms, as a person
-would, without taking the keyboard or the mouse. (Opening one brings it to the front, as always.) Two
+would, without taking the keyboard or the mouse. (Opening one brings it to the front, as always.)
+Sometimes BlueStacks asks with another box, which advertises games: that one it confirms too. Two
 shorter ways do harm: shutting Android down makes BlueStacks report a crash, and
 `BstkVMMgr controlvm` saves temporary settings that keep the instance from starting again.
 

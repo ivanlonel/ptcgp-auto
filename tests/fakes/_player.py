@@ -7,6 +7,7 @@ and its file ``mode`` says what goes wrong:
 - ``crashed``: Android never starts, and an error box disables the window.
 - ``deaf``: the window never closes.
 - ``slow``: the program ends a while after its window has closed.
+- ``advert``: before it closes, it asks whether to try other games, in a box without its name.
 
 Like the real one, it says only a while after it was opened, in ``bluestacks.conf``, which port adb
 has to use, and its Android answers adb a little before it has started. While it asks whether to
@@ -34,6 +35,8 @@ VISIBLE: Final = 0x90000000
 UNOBTRUSIVE: Final = 0x08000080
 """WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW"""
 ARGUMENTS: Final = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+CLOSING: Final = {"", "slow", "advert"}
+"""The modes in which the window can be closed."""
 Procedure: Final = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, *ARGUMENTS)
 
 
@@ -66,8 +69,9 @@ class Player:
         :param owner: The window it stays over.
         :return: The window.
         """
+        size = (390, 379) if self.mode == "advert" else (350, 187)
         window: int = self.user32.CreateWindowExW(
-            UNOBTRUSIVE, "Static", title, VISIBLE, OFF_SCREEN, 0, 350, 187, owner, 0, 0, 0
+            UNOBTRUSIVE, "Static", title, VISIBLE, OFF_SCREEN, 0, *size, owner, 0, 0, 0
         )
         self.user32.SetWindowLongPtrW(window, GWLP_WNDPROC, self.procedure)
         return window
@@ -93,18 +97,26 @@ class Player:
         :return: What the system expects.
         """
         x, y = where & 0xFFFF, where >> 16 & 0xFFFF
-        on_button = window == self.box and 230 <= x <= 330 and 120 <= y <= 160
+        advert = self.mode == "advert"
+        across, down = (
+            (range(203, 340), range(316, 349)) if advert else (range(230, 331), range(120, 161))
+        )
+        on_button = window == self.box and x in across and y in down
         if message == WM_CLOSE:
             if self.mode == "crashed" and window == self.box:
                 self.user32.PostQuitMessage(0)
-            elif self.mode in {"", "slow"} and window == self.window and not self.box:
-                self.ask(f"Fechar {self.title}")
+            elif advert and window == self.box:
+                self.user32.DestroyWindow(self.box)
+                self.box = 0
+                self.user32.EnableWindow(self.window, 1)
+            elif self.mode in CLOSING and window == self.window and not self.box:
+                self.ask("BlueStacks Exit Window" if advert else f"Fechar {self.title}")
                 self.run()
                 self.user32.PostQuitMessage(0)
             return 0
         if message == WM_LBUTTONDOWN:
             self.pressed = on_button
-        if message == WM_LBUTTONUP and self.pressed and on_button and self.mode in {"", "slow"}:
+        if message == WM_LBUTTONUP and self.pressed and on_button and self.mode in CLOSING:
             self.user32.PostQuitMessage(0)
         result: int = self.user32.DefWindowProcW(window, message, extra, where)
         return result
