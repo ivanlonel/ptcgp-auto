@@ -175,9 +175,19 @@ def test_a_level_with_a_full_counter_is_finished(name: str, levels: list[int]) -
 def test_a_level_that_was_never_won_is_not_finished() -> None:
     """The points of lost battles can fill its counter, but the first win still pays."""
     unwon = screen("randoms_finished")
-    unwon[:, 600:] = 0
+    unwon[:1000, 600:] = 0
 
-    assert len(READER.read(unwon).places[Sign.UNFINISHED]) == 2
+    assert [y for _, y in READER.read(unwon).places[Sign.UNFINISHED]] == pytest.approx(
+        [875], abs=3
+    )
+
+
+def test_a_level_whose_counter_has_not_loaded_is_not_finished() -> None:
+    """Two numbers that aren't there are not the same."""
+    loading = screen("randoms_finished")
+    loading[:, 440:560] = 245
+
+    assert len(READER.read(loading).places[Sign.UNFINISHED]) == 2
 
 
 @pytest.mark.parametrize(
