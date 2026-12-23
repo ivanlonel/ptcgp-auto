@@ -47,6 +47,7 @@ Runtime is Python 3.15+. Dependencies via **uv** (`pyproject.toml`, `uv.lock`); 
 - Reach a real instance only through `HD-Adb.exe -P 5038`: 5037 is the port of the user's other adb.
 - Close an instance only through its window (`ptcgp_auto.window`). `BstkVMMgr controlvm` on a running one saves its temporary settings, and it no longer starts; `reboot -p` in Android leaves an error box.
 - To test a lost connection, make Android resolve no names, which leaves adb working: `settings put global private_dns_specifier nothing.invalid`, then `settings put global private_dns_mode hostname`. Undo it with `settings delete global` for each. Never cut the network with `BstkVMMgr controlvm`, for the reason above. Tried on Android 9 only, and from before the game started: a connection that is already open may live on.
+- A list doesn't always come to rest at the same place after a scroll. For some seconds the game shows a handle at its right edge, and the header casts a shadow on its top: both can hide a sign. The bot replayed finished battles because of it, which only a long live run showed. So let a live run go on until the bot stops by itself, and compare the game's list with what the bot does.
 - With the debug bridge off, `screencap` still works, while every other command answers `error: closed`.
 - BlueStacks writes `bluestacks.conf` whenever it likes: read it again instead of keeping it, and expect it half written.
 - prek only checks tracked files: `git add` new files before running it.
