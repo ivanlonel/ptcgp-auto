@@ -62,10 +62,12 @@ def test_a_closed_window_needs_no_closing() -> None:
     assert window.close(f"Player {uuid4()}", PROGRAM)
 
 
-@pytest.mark.parametrize("mode", ["", "crashed", "slow"])
+@pytest.mark.parametrize("mode", ["", "crashed", "slow", "advert"])
 def test_a_window_is_closed_like_a_person_would(opened: Opener, mode: str) -> None:
     """
     The question whether to close is confirmed, and an error box is closed itself.
+
+    That question may come in another box, with advertisements.
 
     It is only closed once its program has ended: before that, it can't be opened again.
     """

@@ -17,6 +17,8 @@ SYNCHRONIZE: Final = 0x0010_0000
 WM_CLOSE: Final = 0x0010
 CLICK: Final = ((0x0200, 0), (0x0201, 1), (0x0202, 0))
 """WM_MOUSEMOVE, WM_LBUTTONDOWN with MK_LBUTTON, and WM_LBUTTONUP."""
+ADVERT: Final = "BlueStacks Exit Window"
+"""The title of the question whether to close, when it advertises games, in Portuguese as well."""
 
 
 def is_open(title: str, program: str) -> bool:
@@ -130,17 +132,21 @@ def _ask_to_close(window: wintypes.HWND, title: str) -> None:
         return
     text = ctypes.create_unicode_buffer(512)
     _function("user32", "GetWindowTextW", ctypes.c_int)(wintypes.HWND(box), text, 512)
-    if title in text.value:
-        _confirm(wintypes.HWND(box))
+    if text.value == ADVERT:
+        _click(wintypes.HWND(box), 69, 88)
+    elif title in text.value:
+        _click(wintypes.HWND(box), 82, 75)
     else:
         _post(wintypes.HWND(box), WM_CLOSE)
 
 
-def _confirm(box: wintypes.HWND) -> None:
+def _click(box: wintypes.HWND, across: int, down: int) -> None:
     """
-    Click the right one of the two buttons of BlueStacks' question whether to close.
+    Click a place in BlueStacks' question whether to close: the right one of its two buttons.
 
     :param box: The question's window. It takes no key, only the mouse.
+    :param across: How far from the left the place is, in percent of the width.
+    :param down: How far from the top, in percent of the height.
     """
     # Otherwise Windows tells a scaled-down size when the screen's scale isn't 100%.
     _function("user32", "SetThreadDpiAwarenessContext", wintypes.HANDLE)(
@@ -148,7 +154,7 @@ def _confirm(box: wintypes.HWND) -> None:
     )
     area = wintypes.RECT()
     _function("user32", "GetClientRect", wintypes.BOOL)(box, ctypes.byref(area))
-    x, y = area.right * 82 // 100, area.bottom * 75 // 100
+    x, y = area.right * across // 100, area.bottom * down // 100
     for message, button in CLICK:
         _post(box, message, button, y << 16 | x)
 
