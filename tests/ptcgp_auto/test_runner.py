@@ -160,6 +160,38 @@ def test_a_restart_tells_why_and_what_was_on_the_screen(folder: Path, phone: Ins
     assert phone.game_in_front()
 
 
+def test_a_restart_can_include_bluestacks(folder: Path, phone: Instance) -> None:
+    """The line says so: its window closes, and then comes up in front of all others."""
+    (folder / "screen.png").write_bytes(EVENT)
+    decisions = Decisions(Restart("game closed", bluestacks=True))
+    told: list[str] = []
+    runs: list[str] = []
+
+    def decide(now: float, seen: Seen | Trouble) -> Action | None:
+        runs.append((folder / "android").read_text())
+        return decisions(now, seen)
+
+    play(phone, READER, decide, lambda text, _: told.append(text), pause=0)
+
+    assert told == ["game closed, restarting BlueStacks"]
+    assert runs[0] != runs[1]
+    assert phone.game_in_front()
+
+
+def test_a_bluestacks_that_does_not_close_is_told(
+    folder: Path, running: Instance, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the user can put right what holds it open. The game at least starts again."""
+    monkeypatch.setattr(Instance, "close", lambda _: False)
+    decide = Decisions(Restart("game closed", bluestacks=True))
+    told: list[str] = []
+
+    play(running, READER, decide, lambda text, _: told.append(text), pause=0)
+
+    assert told == ["game closed, restarting BlueStacks", f"{running.name} didn't close"]
+    assert (folder / "done").read_text().splitlines() == ["stopped jp.pokemon.pokemontcgp"]
+
+
 def test_a_restart_can_wait(running: Instance, monkeypatch: pytest.MonkeyPatch) -> None:
     """The user learns at once why nothing happens, and for how long."""
     order: list[str | float] = []

@@ -82,6 +82,8 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         """When a tap is lost."""
         self.logins: AbstractSet[int] = frozenset()
         """Which battles another device's login costs their result, counted from 1 as played."""
+        self.broken = False
+        """Whether it closes whenever a battle loads, until BlueStacks is opened again."""
         self.delays: list[float] = []
         """How long the bot waited before each restart."""
         self.late = 0
@@ -98,7 +100,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :param now: The time.
         :return: What is on it.
         """
-        if now in self.closes:
+        if now in self.closes or (self.broken and self.page == "battle"):
             self.page, self.left = "closed", now
         if self.page == "closed":
             return Trouble.GAME_CLOSED
@@ -237,8 +239,9 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :param action: What it does, if anything.
         """
         match action:
-            case Restart(delay=delay):
+            case Restart(delay=delay, bluestacks=bluestacks):
                 self.delays.append(delay)
+                self.broken &= not bluestacks
                 self.page, self.shows, self.left = "title", now + 40, now
             case Drag() if self.deaf:
                 self.deaf -= 1

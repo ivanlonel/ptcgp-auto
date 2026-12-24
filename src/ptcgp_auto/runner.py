@@ -58,12 +58,13 @@ def play(
                     phone.tap(at)
                 case Drag(start, end, seconds):
                     phone.drag(start, end, seconds)
-                case Restart(reason, seconds):
-                    later = f" in {seconds / 60:.0f} min" if seconds else ""
-                    complain(f"{reason}, restarting{later}", screen)
+                case Restart() as restart:
+                    complain(restart.story, screen)
                     screen = None
-                    time.sleep(seconds)
-                    phone.restart_game()
+                    time.sleep(restart.delay)
+                    if restart.bluestacks and not phone.close():
+                        complain(f"{phone.name} didn't close", None)
+                    phone.restart_game()  # which opens BlueStacks if it is closed
                 case None:
                     pass
         # No reason to end: the next look shows it too. A game being updated seems to be missing.

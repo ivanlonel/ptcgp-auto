@@ -113,6 +113,8 @@ The bot claims no rewards and opens no packs. That stays with you.
 - *restarting* follows what went wrong: the game crashed, hung, or showed something the bot doesn't
   know. The bot goes on by itself, and waits longer before each new try, up to 10 minutes. If the
   game can't be started, the next line says why.
+- *restarting BlueStacks* means that the game keeps crashing. The bot then closes BlueStacks and opens
+  it again, too, which brings its window to the front.
 - *another device logged in* means that the account was opened somewhere else, such as on your phone.
   The rest of the line says whether the bot goes on or closes BlueStacks. If the game was already
   open when you started the bot, the login may be older than that. So until the bot has logged in or

@@ -855,7 +855,7 @@ def test_what_has_closed_is_opened_again(bot: Bot, trouble: Trouble) -> None:
     times = [
         now
         for now, action in tell(bot, during(100, 5000, trouble)).items()
-        if action == Restart(trouble.value)
+        if isinstance(action, Restart) and action.reason == trouble.value
     ]
     gaps = [later - earlier for earlier, later in pairwise(times)]
 
@@ -867,6 +867,27 @@ def test_what_has_closed_is_opened_again(bot: Bot, trouble: Trouble) -> None:
 def test_a_game_that_was_just_started_may_not_be_there_yet(bot: Bot) -> None:
     """Android shows its launcher for a few seconds more."""
     assert min(tell(bot, during(1000, 1030, Trouble.GAME_CLOSED))) == 1015
+
+
+def test_a_game_that_closes_again_needs_bluestacks_opened_again(bot: Bot) -> None:
+    """Some crashes come from BlueStacks itself, and end only with it. One alone can be chance."""
+    done = tell(
+        bot,
+        during(0, 20, see(Sign.SEARCHING)),
+        during(20, 21, Trouble.GAME_CLOSED),
+        during(21, 60, NOTHING),
+        during(60, 61, see(Sign.TITLE)),
+        during(61, 62, see(Sign.RESUME)),
+        during(62, 80, NOTHING),
+        during(80, 81, Trouble.GAME_CLOSED),
+    )
+
+    assert done == {
+        20: Restart("game closed"),
+        60: tap(Sign.TITLE),
+        61: tap(Sign.RESUME),
+        80: Restart("game closed", bluestacks=True),
+    }
 
 
 def test_a_game_that_closes_in_the_next_match_is_opened_at_once(bot: Bot) -> None:
