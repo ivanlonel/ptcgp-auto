@@ -1,6 +1,6 @@
 # The game's texts in Portuguese. Each table names a picture of this folder and says where it is
 # on a 900x1600 screen: its top left corner. A tap goes to the picture's middle, or to `tap`.
-# One that scrolls has `until` as well: it is looked for anywhere from `at` to there.
+# One that scrolls, or moves, has `until` as well: it is looked for anywhere from `at` to there.
 
 [auto_off] # "Desligado", under "Auto" on a solo battle's page
 at = [618, 1504]
@@ -28,6 +28,10 @@ at = [214, 230]
 
 [emblem] # "Toque para Continuar", under a new emblem
 at = [224, 1490]
+
+[end_anyway] # "OK", under "Encerrar seu turno?"; the more the game lists above it, the lower it is
+at = [604, 1018]
+until = [688, 1219]
 
 [end_turn] # "Encerrar turno"
 at = [656, 697]
