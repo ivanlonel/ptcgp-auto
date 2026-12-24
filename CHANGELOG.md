@@ -11,6 +11,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `ptcgp-auto random` plays the solo random battles with the game's own auto-battle, until every level has paid all its rewards
 - `--deck` names the deck for `ptcgp-auto step-up` and `ptcgp-auto random`, by its number in the game
 - `ptcgp-auto step-up` wins the solo step-up battles with the game's own auto-battle, until none is left. It plays with the decks the game recommends, and tries the next one after a loss
-- `ptcgp-auto event` plays event matches: until Ctrl+C, or until as many are played or won as asked for. It gets past crashes, lost connections and screens it doesn't know by itself
+- `ptcgp-auto event` plays event matches: until Ctrl+C, or until as many are played or won as asked for. If it plays first, it passes, and waits in its next turn. It gets past crashes, lost connections and screens it doesn't know by itself
 - Reads the game's screen: tells which of its buttons and titles are there, in Portuguese at 900x1600
 - Finds BlueStacks and its instances, opens and closes them, and starts, stops and taps the game

@@ -118,7 +118,8 @@ def event(
 
     :param instance: The BlueStacks instance to play on: its name, the last word of it, or any
         other part that fits no other instance. Not needed for the only one.
-    :param wait: How long to wait for the opponent to give up, from our first turn on, in seconds.
+    :param wait: How long to wait for the opponent to give up once their first turn is over, in
+        seconds.
     :param matches: Stop after this many matches.
     :param wins: Stop after this many wins.
     :param close: Then close the instance, too.

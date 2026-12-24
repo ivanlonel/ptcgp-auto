@@ -1,6 +1,6 @@
 # ptcgp-auto
 
-Plays Pokémon TCG Pocket's online matches on [BlueStacks](https://www.bluestacks.com/) by itself, to win the ones the opponent gives up first. It starts a match, puts a Basic Pokémon down, waits about 70 seconds for the opponent to give up, surrenders when they don't, thanks them, and starts over.
+Plays Pokémon TCG Pocket's online matches on [BlueStacks](https://www.bluestacks.com/) by itself, to win the ones the opponent gives up first. It starts a match, puts a Basic Pokémon down, passes if it plays first, waits about 70 seconds for the opponent to give up, surrenders when they don't, thanks them, and starts over.
 
 It also wins the solo step-up battles and all rewards of the solo random battles, with the game's own auto-battle. Ranked matches come when their next season opens.
 

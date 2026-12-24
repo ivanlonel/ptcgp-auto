@@ -59,9 +59,16 @@ STUCK: Final = 360
 LONGEST: Final = 600
 """How long to wait at most before trying again, in seconds."""
 
-PLAYING: Final = frozenset(
-    {Sign.SETUP, Sign.BATTLE, Sign.CLOCK, Sign.END_TURN, Sign.MENU, Sign.SURRENDER, Sign.CONFIRM}
-)
+OUR_TURN: Final = frozenset({Sign.END_ANYWAY, Sign.END_TURN})
+"""The buttons that end the player's turn: the usual one can bring up the other, to confirm."""
+PLAYING: Final = OUR_TURN | {
+    Sign.SETUP,
+    Sign.BATTLE,
+    Sign.CLOCK,
+    Sign.MENU,
+    Sign.SURRENDER,
+    Sign.CONFIRM,
+}
 """The signs of a match that goes on."""
 SURRENDERING: Final = frozenset({Sign.CONFIRM, Sign.SURRENDER, Sign.MENU})
 """The buttons that lead to a surrender."""
@@ -82,6 +89,8 @@ ORDER: Final = (
     Sign.SEARCHING,
     Sign.BATTLE,
     Sign.SETUP,
+    Sign.END_ANYWAY,
+    Sign.END_TURN,
     Sign.CONFIRM,
     Sign.SURRENDER,
     Sign.MENU,
@@ -168,9 +177,9 @@ class Match(BaseModel):
     turn_zero: float | None = None
     """How long turn zero took: the opponent's time, unless they were faster than the bot."""
     their_turn: float | None = None
-    """How long the opponent's first turn took, when they played first."""
+    """How long the opponent's first turn took, if the bot saw it begin."""
     waited: float | None = None
-    """How far into its own first turn the bot got, until it surrendered or the opponent quit."""
+    """How far into our turn after that the bot got, until it surrendered or the opponent quit."""
     really_playing: bool = False
     """Whether the opponent was, so that there was nothing to wait for."""
     surrendered: bool = False
@@ -297,10 +306,14 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
     """Whether nothing has said that the opponent does."""
     battle: float | None = None
     """When the battle was first seen, after turn zero."""
+    passing: bool = False
+    """Whether the match's first turn is ours, and the bot passes it."""
+    theirs: float = inf
+    """When the opponent's first turn was first seen, or else the turn we passed was last seen."""
     timed: bool = False
-    """Whether that is when it began."""
+    """Whether theirs began then, as far as the bot can tell."""
     turn: float | None = None
-    """When our first turn was first seen."""
+    """When our turn after theirs was first seen."""
     surrender: float = inf
     """When to surrender."""
     benched: int = 0
@@ -346,8 +359,13 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
         if Sign.BATTLE in signs:
             self.card_due = now + CARD
         if Sign.CLOCK in signs and self.battle is None:
-            self.battle, self.timed = now, now - self.last <= PUNCTUAL
-        if Sign.END_TURN in signs:
+            self.battle = now
+            if not self.plays_first:
+                self.theirs, self.timed = now, now - self.last <= PUNCTUAL
+        gone = Sign.OFFLINE in signs or now - self.last > PUNCTUAL
+        if self.passing and gone and signs & PLAYING and self.last - self.theirs <= PUNCTUAL:
+            self.timed = False  # the pass may not have got through
+        if signs & OUR_TURN:
             self._note_our_turn(now, wait, benched=seen.benched)
         if signs & PLAYING:
             self.last = now
@@ -361,19 +379,26 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
 
     def _note_our_turn(self, now: float, wait: float, *, benched: bool) -> None:
         """
-        Set when to surrender, by what the opponent has done.
+        Set whether to pass our turn or, by what the opponent has done, when to surrender.
 
         :param now: The time.
         :param wait: How long to wait for them, in seconds.
         :param benched: Whether they seem to have a Pokémon on the bench.
         """
-        if self.turn is None:
-            self.turn, self.surrender = now, now + wait
-            if self.timed and not self.plays_first and self.battle is not None:
-                self.really_playing = now - self.battle < TURN
         self.benched = self.benched + 1 if benched else 0
         # One look isn't enough: an animation can look like a health bar.
         self.really_playing |= self.benched > 1
+        if self.turn is None:
+            # The opponent's turn takes longer than that: if ours is back sooner, it never ended.
+            same = now - self.theirs <= PUNCTUAL
+            if self.plays_first and self.turn_zero is not None and same:
+                self.passing = self.timed = not self.really_playing
+                self.theirs = now
+            else:
+                self.passing = False
+                self.turn, self.surrender = now, now + wait
+                if self.timed:
+                    self.really_playing |= now - self.theirs < TURN
         if self.really_playing:
             self.surrender = min(self.surrender, now)
 
@@ -400,7 +425,7 @@ class _Course:  # pylint: disable=too-many-instance-attributes  # one per thing 
         :return: What the log keeps of it.
         """
         end = self.last if self.over is None else self.over
-        theirs = self.battle if self.timed and not self.plays_first else None
+        theirs = self.theirs if self.timed else None
         return Match(
             result=self.result,
             played_first=None if self.turn_zero is None else self.plays_first,
@@ -426,7 +451,7 @@ class Bot:
         Get ready for the first match.
 
         :param report: What to do with a match once it is over.
-        :param wait: How long to wait for the opponent from our first turn on, in seconds.
+        :param wait: How long to wait for the opponent once their first turn is over, in seconds.
         :param matches: After how many matches to stop.
         :param wins: After how many wins to stop.
         """
@@ -511,6 +536,8 @@ class Bot:
         """
         if sign is Sign.MENU and now - self._tapped.get(Sign.CONFIRM, -inf) < LEAVING:
             return False
+        if sign in OUR_TURN:
+            return self._course.passing and not self._course.benched
         if sign in SURRENDERING:
             return now >= self._course.surrender
         return sign is not Sign.THANKS or self._course.thanks < THANKS

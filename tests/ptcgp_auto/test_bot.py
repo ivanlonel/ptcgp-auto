@@ -25,6 +25,7 @@ WAITING: Final = see(Sign.MENU)
 THEIR_TURN: Final = see(Sign.MENU, Sign.CLOCK)
 OUR_TURN: Final = see(Sign.END_TURN, Sign.MENU, Sign.CLOCK)
 BENCHED: Final = see(Sign.END_TURN, Sign.MENU, Sign.CLOCK, benched=True)
+ASKED: Final = see(Sign.END_ANYWAY, Sign.MENU, Sign.CLOCK)
 WON: Final = see(Sign.WON, Sign.NEXT)
 LOST: Final = see(Sign.LOST, Sign.NEXT)
 
@@ -250,39 +251,189 @@ def test_the_wait_goes_on_into_the_opponents_next_turn(played: list[Match]) -> N
     assert done == {95: tap(Sign.MENU)}
 
 
-@pytest.mark.parametrize("panel", [Sign.SURRENDER, Sign.CONFIRM])
-def test_a_menu_opened_by_someone_else_changes_nothing(bot: Bot, panel: Sign) -> None:
-    """The user can open it too, and the bot must not surrender early for that."""
-    done = tell(bot, during(0, 5, OUR_TURN), during(5, 71, see(panel, Sign.MENU, Sign.CLOCK)))
+@pytest.mark.parametrize(
+    ("box", "answer"),
+    [
+        (Sign.SURRENDER, Sign.SURRENDER),
+        (Sign.CONFIRM, Sign.CONFIRM),
+        (Sign.END_ANYWAY, Sign.MENU),
+    ],
+)
+def test_a_box_opened_by_someone_else_changes_nothing(bot: Bot, box: Sign, answer: Sign) -> None:
+    """The user can open one too, and the bot must neither surrender early nor end the turn."""
+    done = tell(bot, during(0, 5, OUR_TURN), during(5, 71, see(box, Sign.MENU, Sign.CLOCK)))
 
-    assert done == {70: tap(panel)}
+    assert done == {70: tap(answer)}
 
 
+def test_the_first_turn_of_the_match_is_passed_at_once(bot: Bot) -> None:
+    """When we play first, the wait starts with our second turn, as if the opponent had begun."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 8, OUR_TURN),
+        during(8, 97, THEIR_TURN),
+        during(97, 168, OUR_TURN),
+    )
+
+    assert done == {
+        0: Drag((235, 1540), (450, 935)),
+        7: tap(Sign.END_TURN),
+        167: tap(Sign.MENU),
+    }
+
+
+def test_a_pass_with_moves_left_is_confirmed(bot: Bot) -> None:
+    """The game asks first, and the opponent's turn begins only once it has its answer."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 8, OUR_TURN),
+        during(8, 20, ASKED),
+        during(20, 103, THEIR_TURN),
+        during(103, 104, OUR_TURN),
+    )
+
+    del done[0]
+    assert done == {
+        7: tap(Sign.END_TURN),
+        **{now: tap(Sign.END_ANYWAY) for now in range(8, 20, 2)},
+        103: tap(Sign.MENU),
+    }
+
+
+@pytest.mark.parametrize(
+    ("then", "answer"),
+    [(BENCHED, Sign.MENU), (OUR_TURN, Sign.END_TURN)],
+    ids=["stays", "flickers"],
+)
+def test_an_opponent_with_a_bench_from_the_start_gets_no_turn(
+    bot: Bot, then: Seen, answer: Sign
+) -> None:
+    """They are really playing. A single glimpse only puts the pass off until the next look."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 8, BENCHED),
+        during(8, 9, then),
+    )
+
+    del done[0]
+    assert done == {8: tap(answer)}
+
+
+def test_a_surrender_in_the_first_turn_does_not_end_in_a_pass(bot: Bot) -> None:
+    """The menu covers the opponent's bench, but not the button that ends our turn."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 9, BENCHED),
+        during(9, 12, see(Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK)),
+        during(12, 13, see(Sign.CONFIRM, Sign.MENU, Sign.CLOCK)),
+    )
+
+    del done[0]
+    assert done == {
+        8: tap(Sign.MENU),
+        9: tap(Sign.SURRENDER),
+        11: tap(Sign.SURRENDER),
+        12: tap(Sign.CONFIRM),
+    }
+
+
+@pytest.mark.parametrize(
+    ("back", "answer"), [(14, Sign.END_TURN), (15, Sign.MENU)], ids=["covered", "their turn"]
+)
+def test_a_pass_that_got_lost_is_repeated(bot: Bot, back: int, answer: Sign) -> None:
+    """The button stays then, though a notice can cover it. No turn of theirs is that short."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 10, OUR_TURN),
+        during(10, back, THEIR_TURN),
+        during(back, back + 1, OUR_TURN),
+    )
+
+    del done[0]
+    assert done == {7: tap(Sign.END_TURN), 9: tap(Sign.END_TURN), back: tap(answer)}
+
+
+@pytest.mark.parametrize("gap", [see(Sign.OFFLINE, Sign.CLOCK), NOTHING], ids=["offline", "gone"])
+@pytest.mark.parametrize(("since", "surrenders"), [(8, 98), (13, 98), (14, 28)])
+def test_a_pass_is_in_doubt_until_their_turn_goes_on(
+    bot: Bot, gap: Seen, since: int, surrenders: int
+) -> None:
+    """
+    If the match is out of sight right after it, our turn may be the same one still.
+
+    Later that says nothing: a coin toss of theirs hides the board as long.
+    """
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO),
+        during(1, 7, THEIR_TURN),
+        during(7, 8, OUR_TURN),
+        during(8, since, THEIR_TURN),
+        during(since, 28, gap),
+        during(28, surrenders + 1, OUR_TURN),
+    )
+
+    del done[0]
+    assert done == {7: tap(Sign.END_TURN), surrenders: tap(Sign.MENU)}
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        [(18, TURN_ZERO_SECOND), (19, WAITING), (20, THEIR_TURN)],
+        [(13, TURN_ZERO), *during(14, 20, THEIR_TURN), (20, OUR_TURN)],
+    ],
+    ids=["they play first", "we play first"],
+)
 @pytest.mark.parametrize(("turn", "surrenders"), [(84, 104), (85, 175)])
 def test_an_opponent_who_ends_their_turn_early_is_really_playing(
-    bot: Bot, turn: int, surrenders: int
+    bot: Bot, opening: list[Look], turn: int, surrenders: int
 ) -> None:
     """
     Somebody who only waits for us lets all of their first turn's 90 seconds pass.
 
     The bot may see it begin a little late, and mustn't give up on them for that.
     """
+    done = tell(bot, opening, during(21, 20 + turn, THEIR_TURN), during(20 + turn, 181, OUR_TURN))
+
+    assert next(now for now in done if now > 20) == surrenders
+
+
+def test_a_turn_after_one_that_went_unseen_is_not_passed(bot: Bot) -> None:
+    """Turn zero said that the opponent plays first, so ours is the one to wait in."""
+    done = tell(
+        bot,
+        during(0, 1, TURN_ZERO_SECOND),
+        during(1, 50, NOTHING),
+        during(50, 121, OUR_TURN),
+    )
+
+    del done[0]
+    assert done == {120: tap(Sign.MENU)}
+
+
+def test_a_turn_that_began_in_sight_is_timed_whatever_comes_between(bot: Bot) -> None:
+    """When the opponent plays first, no pass can get lost: our turn shows that theirs is over."""
     done = tell(
         bot,
         during(18, 19, TURN_ZERO_SECOND),
-        during(19, 20, WAITING),
-        during(20, 20 + turn, THEIR_TURN),
-        during(20 + turn, 181, OUR_TURN),
+        during(19, 22, THEIR_TURN),
+        during(22, 50, NOTHING),
+        during(50, 60, THEIR_TURN),
+        during(60, 61, OUR_TURN),
     )
 
-    assert next(now for now in done if now > 18) == surrenders
-
-
-def test_our_own_first_turn_says_nothing_of_the_opponent(bot: Bot) -> None:
-    """When we play first, there is no turn of theirs to be ended early."""
-    done = tell(bot, during(0, 1, TURN_ZERO), during(1, 7, THEIR_TURN), during(7, 78, OUR_TURN))
-
-    assert done == {0: Drag((235, 1540), (450, 935)), 77: tap(Sign.MENU)}
+    assert done[60] == tap(Sign.MENU)
 
 
 @pytest.mark.parametrize("gap", [NOTHING, see(Sign.OFFLINE), see(Sign.RESUME), Trouble.NO_ANSWER])
@@ -366,11 +517,24 @@ def test_an_interrupted_match_goes_on(bot: Bot) -> None:
             [
                 during(0, 10, TURN_ZERO),
                 during(10, 16, THEIR_TURN),
-                during(16, 39, OUR_TURN),
-                during(39, 41, see(Sign.CONTINUE)),
-                during(41, 50, WON),
+                during(16, 17, OUR_TURN),
+                during(17, 20, THEIR_TURN),
+                during(20, 29, WON),
             ],
-            Match(result=Result.WON, played_first=True, turn_zero=10, waited=23),
+            Match(result=Result.WON, played_first=True, turn_zero=10, their_turn=4),
+            "opponent quit during their first turn",
+        ),
+        (
+            [
+                during(0, 10, TURN_ZERO),
+                during(10, 16, THEIR_TURN),
+                during(16, 17, OUR_TURN),
+                during(17, 106, THEIR_TURN),
+                during(106, 129, OUR_TURN),
+                during(129, 131, see(Sign.CONTINUE)),
+                during(131, 140, WON),
+            ],
+            Match(result=Result.WON, played_first=True, turn_zero=10, their_turn=90, waited=23),
             "opponent quit 23 s into our turn",
         ),
         (
@@ -395,6 +559,27 @@ def test_an_interrupted_match_goes_on(bot: Bot) -> None:
             [
                 during(0, 10, TURN_ZERO),
                 during(10, 16, THEIR_TURN),
+                during(16, 17, OUR_TURN),
+                during(17, 106, THEIR_TURN),
+                during(106, 108, BENCHED),
+                during(108, 109, see(Sign.CONFIRM, Sign.MENU, Sign.CLOCK)),
+                during(109, 110, LOST),
+            ],
+            Match(
+                result=Result.LOST,
+                played_first=True,
+                turn_zero=10,
+                their_turn=90,
+                waited=1,
+                really_playing=True,
+                surrendered=True,
+            ),
+            "opponent was really playing, surrendered",
+        ),
+        (
+            [
+                during(0, 10, TURN_ZERO),
+                during(10, 16, THEIR_TURN),
                 during(16, 18, BENCHED),
                 during(18, 19, see(Sign.CONFIRM, Sign.MENU, Sign.CLOCK)),
                 during(19, 20, LOST),
@@ -403,7 +588,6 @@ def test_an_interrupted_match_goes_on(bot: Bot) -> None:
                 result=Result.LOST,
                 played_first=True,
                 turn_zero=10,
-                waited=1,
                 really_playing=True,
                 surrendered=True,
             ),
@@ -428,9 +612,11 @@ def test_an_interrupted_match_goes_on(bot: Bot) -> None:
     ids=[
         "quit in turn zero",
         "quit in their turn",
+        "quit in their turn after ours",
         "quit in our turn",
         "waited",
         "really playing",
+        "really playing from the start",
         "lost otherwise",
         "joined late",
         "unseen",
@@ -644,13 +830,15 @@ opponents: Final = st.builds(
     basic=st.integers(0, 4),
     closes=st.sets(st.integers(1, 600), max_size=3),
     wait=st.integers(0, 200),
+    asks=st.booleans(),
 )
 def test_every_match_comes_to_its_end(
-    opponent: Opponent, basic: int, closes: set[int], wait: int
+    opponent: Opponent, basic: int, closes: set[int], wait: int, *, asks: bool
 ) -> None:
     """Whatever the opponent does, and whenever the game closes, the bot plays the match out."""
     played: list[Match] = []
-    bot, game = Bot(played.append, wait=wait, matches=1), Game(opponent, basic, closes)
+    bot = Bot(played.append, wait=wait, matches=1)
+    game = Game(opponent, basic, closes, asks=asks)
 
     for now in range(3000):
         action = bot.step(now, game.look(now))
@@ -665,17 +853,22 @@ def test_every_match_comes_to_its_end(
     assert game.thanked or not game.shown or any(now >= game.over for now in closes)
     if game.surrendered:
         assert game.turn >= 0
-        assert (
-            opponent.benched
-            or (opponent.first and opponent.turn < 90)
-            or (game.over - game.turn >= wait)
-        )
+        # A game that closes while it asks leaves the turn as it was, and the bot can't know.
+        lost = asks and closes
+        assert lost or game.passed is not (opponent.first or opponent.benched)
+        assert opponent.benched or opponent.turn < 90 or game.over - game.turn >= wait
 
 
-@given(opponent=opponents.filter(lambda them: them.quits is None), basic=st.integers(0, 4))
-def test_it_never_waits_much_longer_than_told(opponent: Opponent, basic: int) -> None:
+@given(
+    opponent=opponents.filter(lambda them: them.quits is None),
+    basic=st.integers(0, 4),
+    asks=st.booleans(),
+)
+def test_it_never_waits_much_longer_than_told(
+    opponent: Opponent, basic: int, *, asks: bool
+) -> None:
     """An opponent who doesn't quit costs the wait, and nobody who is really playing even that."""
-    bot, game = Bot(lambda _: None, matches=1), Game(opponent, basic, set())
+    bot, game = Bot(lambda _: None, matches=1), Game(opponent, basic, set(), asks=asks)
 
     for now in range(1000):
         action = bot.step(now, game.look(now))
@@ -683,6 +876,6 @@ def test_it_never_waits_much_longer_than_told(opponent: Opponent, basic: int) ->
             break
         game.take(now, action)
 
-    playing = opponent.benched or (opponent.first and opponent.turn < 79)
+    playing = opponent.benched or opponent.turn < 79
     assert game.surrendered
     assert game.over - game.turn <= (10 if playing else 80)
