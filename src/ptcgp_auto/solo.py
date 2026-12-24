@@ -15,7 +15,15 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action, Trouble
     from ptcgp_auto.screen import Point
 
-__all__ = ["RANDOM", "STEP_UP", "Battle", "Series", "Solo"]
+__all__ = [
+    "RANDOM",
+    "SCROLL",
+    "STEP_UP",
+    "URGENT",
+    "Battle",
+    "Series",
+    "Solo",
+]
 
 SCROLL: Final = Drag((600, 1200), (600, 800), 2)
 """Half a screen. A quicker swipe goes on by itself, and skips some."""
@@ -34,13 +42,17 @@ TILE: Final = (300, 50)
 BATTLE: Final = 1800
 """How long a battle may take, in seconds: 50 turns of 24, and some more."""
 
-ORDER: Final = (
+URGENT: Final = (
     Sign.RETRY,
     Sign.OK,
     Sign.RESUME,
     Sign.RESUME_SOLO,
     Sign.FORFEIT,
     Sign.OFFLINE,
+)
+"""What covers everything else, on any page, in the order in which to answer it."""
+ORDER: Final = (
+    *URGENT,
     Sign.DECKS,
     Sign.FIGHT,
     Sign.NEXT,
