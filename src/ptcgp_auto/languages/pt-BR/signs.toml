@@ -109,6 +109,9 @@ at = [320, 806]
 [surrender] # "Render-se", in a match's menu
 at = [308, 1022]
 
+[taken] # "Um login foi realizado em um outro dispositivo.", on the home screen, for example
+at = [96, 672]
+
 [thanks] # "Valeu!"
 at = [392, 1264]
 

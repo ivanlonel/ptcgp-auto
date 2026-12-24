@@ -52,6 +52,7 @@ SIGNS: Final = {
     "steps": {Sign.STEPS, Sign.OPEN, Sign.DONE, Sign.BATTLE_MENU},
     "steps_won": {Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU},
     "surrender": {Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK},
+    "taken": {Sign.TAKEN},
     "thanked": {Sign.CLOSE, Sign.WON},
     "thanks": {Sign.THANKS, Sign.CLOSE, Sign.WON},
     "their_turn": {Sign.MENU, Sign.CLOCK},

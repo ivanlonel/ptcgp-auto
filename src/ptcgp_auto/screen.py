@@ -163,6 +163,8 @@ class Sign(StrEnum):
     """The tag of the deck on a solo battle's page, when the game recommends it."""
     SURRENDER = "surrender"
     """The button that surrenders, in a match's menu."""
+    TAKEN = "taken"
+    """The message that another device has logged in to the account."""
     THANKS = "thanks"
     """The button that thanks the opponent."""
     TITLE = "title"
