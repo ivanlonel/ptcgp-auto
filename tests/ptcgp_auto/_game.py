@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from ptcgp_auto.bot import Action
     from ptcgp_auto.screen import Point
 
-__all__ = ["AT", "Game", "Opponent", "see"]
+__all__ = ["AT", "Game", "Opponent", "see", "touched"]
 
 AT: Final[dict[Sign, Point]] = {sign: (number, 0) for number, sign in enumerate(Sign)}
 """Where each sign is, as far as the bot can tell."""
@@ -70,6 +70,20 @@ def see(*signs: Sign, benched: bool = False) -> Seen:
     :return: What is seen.
     """
     return Seen({sign: AT[sign] for sign in signs}, benched=benched)
+
+
+def touched(point: Point, shown: Seen | Trouble) -> Sign | None:
+    """
+    Tell which sign a tap is on. It has to be on the screen.
+
+    :param point: Where the tap is.
+    :param shown: What the screen shows.
+    :return: The sign, or ``None`` if it is on none that stays where it is.
+    """
+    assert isinstance(shown, Seen)
+    sign = next((sign for sign, place in AT.items() if place == point), None)
+    assert sign is None or sign in shown.signs, f"{sign} isn't there"
+    return sign
 
 
 class Game:  # pylint: disable=too-many-instance-attributes  # one per thing that happens in it

@@ -7,7 +7,7 @@ import pytest
 
 from ptcgp_auto.bot import Drag, Restart, Tap, Trouble
 from ptcgp_auto.screen import Seen, Sign
-from tests.ptcgp_auto._game import AT, see
+from tests.ptcgp_auto._game import AT, see, touched
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -251,11 +251,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 size = CARD * self.battles + 180 if "list" in self.page else ROW * rows
                 self.scroll = max(0, min(self.scroll + start - end + 150, size - 860))
             case Tap(point) if now not in self.mute:
-                shown = self.look(now)
-                assert isinstance(shown, Seen)
-                signs = [sign for sign, place in AT.items() if place == point]
-                assert not signs or signs[0] in shown.signs, f"{signs[0]} isn't there"
-                self.tap(now, signs[0] if signs else None, point)
+                self.tap(now, touched(point, self.look(now)), point)
             case _:
                 pass
 
