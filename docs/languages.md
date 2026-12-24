@@ -12,7 +12,7 @@ The bot knows the game by small pictures of its buttons and titles. Each languag
    HD-Adb.exe -P 5038 -s 127.0.0.1:5555 pull /sdcard/screen.png screenshots/thanks.png
    ```
 
-1. Cut the same pictures out as the `pt-BR` folder has, with the same file names, and write the place of each one's top left corner in `signs.toml`. Cut close around the text, and leave out what moves, changes or shines through beside it. A sign that scrolls has the corners of the area it can be in, `at` and `until`, instead: keep those. The comments in `pt-BR/signs.toml` quote what each one shows.
+1. Cut the same pictures out as the `pt-BR` folder has, with the same file names, and write the place of each one's top left corner in `signs.toml`. Cut close around the text, and leave out what moves, changes or shines through beside it. A sign that scrolls, or moves, has the corners of the area it can be in, `at` and `until`, instead: keep those. The comments in `pt-BR/signs.toml` quote what each one shows.
 
 1. Blank each screenshot but for the signs the bot now finds on it, and check that the ones the script names are the ones you see:
 

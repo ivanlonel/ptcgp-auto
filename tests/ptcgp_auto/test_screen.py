@@ -34,6 +34,8 @@ SIGNS: Final = {
     "interrupted": {Sign.RESUME},
     "interrupted_solo": {Sign.RESUME_SOLO},
     "lost": {Sign.LOST},
+    "moves_left": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
+    "moves_left_three": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
     "no_connection": {Sign.RETRY},
     "no_connection_at_launch": {Sign.RETRY},
     "opponent_benched": {Sign.END_TURN, Sign.MENU, Sign.CLOCK},
@@ -95,15 +97,24 @@ def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
         ("interrupted", Sign.RESUME, (645, 1065)),
         ("interrupted_solo", Sign.RESUME_SOLO, (645, 1065)),
         ("title", Sign.TITLE, (450, 1368)),
+        ("moves_left", Sign.END_ANYWAY, (646, 1046)),
+        ("moves_left_three", Sign.END_ANYWAY, (646, 1142)),
     ],
-    ids=["a button", "a question", "a question in a solo battle", "the title"],
+    ids=[
+        "a button",
+        "a question",
+        "a question in a solo battle",
+        "the title",
+        "a box with one line",
+        "a box with three lines",
+    ],
 )
 def test_a_tap_goes_where_it_works(name: str, sign: Sign, point: tuple[int, int]) -> None:
     """
     The middle of a button is safe.
 
     A question is known by its text but answered on a button, and a tap on the title's logo isn't
-    sure to start the game.
+    sure to start the game. The more lines a box has, the lower its button is.
     """
     assert READER.read(screen(name)).signs[sign] == point
 

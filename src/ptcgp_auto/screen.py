@@ -111,6 +111,8 @@ class Sign(StrEnum):
     """The faint tick of a step-up battle that was won."""
     EMBLEM = "emblem"
     """*Tap to continue*, under a new emblem."""
+    END_ANYWAY = "end_anyway"
+    """The button that confirms the end of the player's turn. It shows if there are moves left."""
     END_TURN = "end_turn"
     """The button that ends the player's turn: it is their turn."""
     EVENT = "event"
@@ -210,7 +212,7 @@ class Place(BaseModel):
     tap: tuple[NonNegativeInt, NonNegativeInt] | None = None
     """Where to tap for it, when that isn't its middle."""
     until: tuple[NonNegativeInt, NonNegativeInt] | None = None
-    """The bottom right corner of where it can be, when it scrolls. Then ``at`` is the top left."""
+    """The bottom right corner of where it can be, when it moves. Then ``at`` is the top left."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,7 +281,8 @@ class Seen:
     """
     Whether the opponent has a Pokémon on the bench.
 
-    Only sure while ``Sign.END_TURN`` shows: at other times the board moves, or notices cover it.
+    Only sure while ``Sign.END_TURN`` or ``Sign.END_ANYWAY`` shows: at other times the board moves,
+    or notices cover it.
     """
     places: Mapping[Sign, tuple[Point, ...]] = field(default_factory=dict)
     """Each place of the signs that scroll, in reading order. ``signs`` has the first."""

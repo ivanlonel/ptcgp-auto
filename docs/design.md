@@ -184,6 +184,9 @@ taps the middle of the picture it found, never a place it only assumes. The two 
 matches are a question, known by its text and answered on a button of its own, and the title screen,
 known by its logo.
 
+The more moves the game lists under *Encerrar seu turno?*, the lower its *OK* is, so the bot looks for
+it wherever one to four of them put it.
+
 The step-up battles and the decks scroll, so their signs are looked for wherever they can be. The bot
 scrolls by about half a screen at a time, slowly, because a quick swipe would skip some. It is at the
 end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
