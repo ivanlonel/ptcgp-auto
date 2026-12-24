@@ -16,6 +16,7 @@ from rich.console import Console
 from ptcgp_auto import __version__
 from ptcgp_auto.bluestacks import BlueStacks, SetupError
 from ptcgp_auto.bot import Bot, Result
+from ptcgp_auto.collect import Collector
 from ptcgp_auto.journal import keep_screen, log_match
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 
     type _Decide = Callable[[float, Seen | Trouble], Action | None]
 
-__all__ = ["event", "main", "make_app", "random_battles", "step_up"]
+__all__ = ["collect", "event", "main", "make_app", "random_battles", "step_up"]
 
 Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
 
@@ -38,13 +39,13 @@ Target = Annotated[int | None, Parameter(validator=Number(gte=1))]
 class _Reporter:
     """Tells the user what happens, and keeps it."""
 
-    def __init__(self, console: Console, instance: str, nouns: tuple[str, str]) -> None:
+    def __init__(self, console: Console, instance: str, nouns: tuple[str, str] | None) -> None:
         """
         Start the clock.
 
         :param console: Where to tell it.
         :param instance: The name of the instance the bot plays on.
-        :param nouns: What one thing it plays is called, and several.
+        :param nouns: What one thing it plays is called, and several, if it plays any.
         """
         self._console: Final = console
         self._instance: Final = instance
@@ -85,11 +86,13 @@ class _Reporter:
             self._keep(lambda time: keep_screen(self._folder, time, text, screen))
 
     def end(self) -> None:
-        """Sum up, and ring the terminal's bell."""
-        matches = _count(self._results.total(), *self._nouns)
-        parts = [f"{self._results[result]} {result}" for result in Result if self._results[result]]
-        results = f": {', '.join(parts)}" if parts else ""
-        self.say(f"{matches} in {(time.monotonic() - self._start) / 60:.0f} min{results}")
+        """Sum up what was played, and ring the terminal's bell."""
+        if self._nouns is not None:
+            matches = _count(self._results.total(), *self._nouns)
+            counts = [(self._results[result], result) for result in Result]
+            parts = [f"{number} {result}" for number, result in counts if number]
+            results = f": {', '.join(parts)}" if parts else ""
+            self.say(f"{matches} in {(time.monotonic() - self._start) / 60:.0f} min{results}")
         self._console.bell()
 
     def _keep(self, write: Callable[[datetime], None]) -> None:
@@ -196,6 +199,32 @@ def random_battles(
     return _play_solo(instance, RANDOM, deck, losses, close=close, resume_after=resume_after)
 
 
+def collect(
+    instance: str | None = None,
+    /,
+    *,
+    close: Annotated[bool, Parameter(negative=())] = False,
+    resume_after: Target = None,
+) -> int:
+    """
+    Take the rewards of all completed missions, then all gifts, and thank whoever sent cards.
+
+    :param instance: The BlueStacks instance to collect on: its name, the last word of it, or any
+        other part that fits no other instance. Not needed for the only one.
+    :param close: Close the instance, too, once nothing is left to collect.
+    :param resume_after: When another device logs in to the account, wait this many minutes, then
+        take it back and go on. Otherwise the bot closes the instance and stops then.
+    :return: The exit code: 1 when the user has to put something right, or another device has the
+        account.
+    """
+
+    def start(reporter: _Reporter, delay: float | None) -> _Decide:
+        return Collector(reporter.say, resume_after=delay).step
+
+    intro = "missions and gifts, until none is left"
+    return _play(instance, intro, None, start, close=close, resume_after=resume_after)
+
+
 def make_app() -> App:
     """
     Build the command line.
@@ -204,12 +233,16 @@ def make_app() -> App:
     """
     app = App(
         name="ptcgp-auto",
-        help="Play Pokémon TCG Pocket's online matches and solo battles on BlueStacks by itself.",
+        help=(
+            "Play Pokémon TCG Pocket's online matches and solo battles on BlueStacks by itself, "
+            "and collect the rewards of missions and the gifts."
+        ),
         version=__version__,
     )
     app.command(event, validator=_check)
     app.command(step_up)
     app.command(random_battles, name="random")
+    app.command(collect)
     return app
 
 
@@ -254,7 +287,7 @@ def _play_solo(
 def _play(
     instance: str | None,
     intro: str,
-    nouns: tuple[str, str],
+    nouns: tuple[str, str] | None,
     start: Callable[[_Reporter, float | None], _Decide],
     *,
     close: bool,
@@ -265,7 +298,7 @@ def _play(
 
     :param instance: What the user calls the instance to play on.
     :param intro: What is about to be done.
-    :param nouns: What one thing that is played is called, and several.
+    :param nouns: What one thing that is played is called, and several, if anything is.
     :param start: Makes the bot, given whom to tell what happens, and how long to leave the account
         to another device, in seconds, if it is to come back.
     :param close: Whether to close the instance once the bot stops.

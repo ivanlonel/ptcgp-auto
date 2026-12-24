@@ -78,6 +78,22 @@ with another, name it with `--deck`, by its number in the game.
 | `ptcgp-auto random 1 --losses 5` | Stops after 5 losses in a row, instead of playing on     |
 | `ptcgp-auto random 1 --close`    | Closes that instance, too, once it stops                 |
 
+## Collecting the rewards of missions and the gifts
+
+```text
+ptcgp-auto collect
+```
+
+It completes all missions that are ready and takes their rewards, those of the themed collections
+too. Then it claims all gifts, registers the cards that are new to you, and sends a *Valeu!* to the
+friends who shared one. It ends by itself once nothing is left. If a match or a battle was
+interrupted, it gives that up, so finish yours first.
+
+| Command                        | What it does                                                |
+| ------------------------------ | ----------------------------------------------------------- |
+| `ptcgp-auto collect 1`         | Collects on *BlueStacks App Player 1*, if there are several |
+| `ptcgp-auto collect 1 --close` | Closes that instance, too, once nothing is left             |
+
 ## While it plays
 
 To play on several instances at once, run the command in a terminal for each.
@@ -91,7 +107,7 @@ over, such as an update of Pokémon Zone, add `--resume-after 3` to any command:
 minutes, takes the account back and goes on. If another login shows within 10 minutes of that, it
 stops after all.
 
-The bot claims no rewards and opens no packs. That stays with you.
+The bot opens no packs, and claims rewards and gifts only with `ptcgp-auto collect`.
 
 ## What it tells you
 
@@ -117,8 +133,10 @@ The bot claims no rewards and opens no packs. That stays with you.
   it again, too, which brings its window to the front.
 - *another device logged in* means that the account was opened somewhere else, such as on your phone.
   The rest of the line says whether the bot goes on or closes BlueStacks. If the game was already
-  open when you started the bot, the login may be older than that. So until the bot has logged in or
-  played itself, it takes the account back at once.
+  open when you started the bot, the login may be older than that. So until the bot has logged in,
+  played or collected something itself, it takes the account back at once.
+- *nothing is left to collect, except what the list of missions still marks* means that the list has
+  a *!* where the bot found nothing to take. Have a look there yourself.
 
 ## What it keeps
 
