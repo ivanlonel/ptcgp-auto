@@ -160,6 +160,24 @@ def test_a_restart_tells_why_and_what_was_on_the_screen(folder: Path, phone: Ins
     assert phone.game_in_front()
 
 
+def test_a_restart_can_wait(running: Instance, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The user learns at once why nothing happens, and for how long."""
+    order: list[str | float] = []
+    monkeypatch.setattr(time, "sleep", lambda seconds: order.append(seconds) if seconds else None)
+    monkeypatch.setattr(Instance, "restart_game", lambda _: order.append("restarted"))
+    decide = Decisions(Restart("another device logged in", 180))
+
+    play(running, READER, decide, lambda text, _: order.append(text), pause=0)
+
+    assert order == ["another device logged in, restarting in 3 min", 180, "restarted"]
+
+
+@pytest.mark.parametrize("reason", ["", "another device logged in"])
+def test_it_tells_why_the_bot_stopped(running: Instance, reason: str) -> None:
+    """There is nothing to tell when what was asked for is done."""
+    assert play(running, READER, Decisions(Stop(reason)), ignore) == reason
+
+
 def test_a_restart_only_tells_what_was_seen_since_the_last(
     folder: Path, running: Instance, monkeypatch: pytest.MonkeyPatch
 ) -> None:

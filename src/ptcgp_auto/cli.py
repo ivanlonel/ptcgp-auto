@@ -112,6 +112,7 @@ def event(
     matches: Target = None,
     wins: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
+    resume_after: Target = None,
 ) -> int:
     """
     Play event matches until Ctrl+C, or until as many are played or won as asked for.
@@ -123,7 +124,10 @@ def event(
     :param matches: Stop after this many matches.
     :param wins: Stop after this many wins.
     :param close: Then close the instance, too.
-    :return: The exit code: 1 when the user has to put something right.
+    :param resume_after: When another device logs in to the account, wait this many minutes, then
+        take it back and go on. Otherwise the bot closes the instance and stops then.
+    :return: The exit code: 1 when the user has to put something right, or another device has the
+        account.
     """
     targets = [
         _count(target, *noun)
@@ -132,11 +136,11 @@ def event(
     ]
     until = f"stops at {' or '.join(targets)}" if targets else "until Ctrl+C"
 
-    def start(reporter: _Reporter) -> _Decide:
-        return Bot(reporter.match, wait, matches or inf, wins or inf).step
+    def start(reporter: _Reporter, delay: float | None) -> _Decide:
+        return Bot(reporter.match, wait, matches or inf, wins or inf, resume_after=delay).step
 
-    nouns = "match", "matches"
-    return _play(instance, f"event, waits {wait} s, {until}", nouns, start, close=close)
+    intro, nouns = f"event, waits {wait} s, {until}", ("match", "matches")
+    return _play(instance, intro, nouns, start, close=close, resume_after=resume_after)
 
 
 def step_up(
@@ -146,6 +150,7 @@ def step_up(
     deck: Target = None,
     losses: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
+    resume_after: Target = None,
 ) -> int:
     """
     Win the solo step-up battles with the game's own auto-battle, one after another.
@@ -156,9 +161,12 @@ def step_up(
         recommends.
     :param losses: Stop after this many losses in a row. Otherwise it tries until it wins.
     :param close: Close the instance, too, once it stops.
-    :return: The exit code: 1 when the user has to put something right.
+    :param resume_after: When another device logs in to the account, wait this many minutes, then
+        take it back and go on. Otherwise the bot closes the instance and stops then.
+    :return: The exit code: 1 when the user has to put something right, or another device has the
+        account.
     """
-    return _play_solo(instance, STEP_UP, deck, losses, close=close)
+    return _play_solo(instance, STEP_UP, deck, losses, close=close, resume_after=resume_after)
 
 
 def random_battles(
@@ -168,6 +176,7 @@ def random_battles(
     deck: Target = None,
     losses: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
+    resume_after: Target = None,
 ) -> int:
     """
     Win all rewards of the solo random battles with the game's own auto-battle.
@@ -179,9 +188,12 @@ def random_battles(
     :param losses: Stop after this many losses in a row. Otherwise it goes on: the points of lost
         battles count, too.
     :param close: Close the instance, too, once it stops.
-    :return: The exit code: 1 when the user has to put something right.
+    :param resume_after: When another device logs in to the account, wait this many minutes, then
+        take it back and go on. Otherwise the bot closes the instance and stops then.
+    :return: The exit code: 1 when the user has to put something right, or another device has the
+        account.
     """
-    return _play_solo(instance, RANDOM, deck, losses, close=close)
+    return _play_solo(instance, RANDOM, deck, losses, close=close, resume_after=resume_after)
 
 
 def make_app() -> App:
@@ -213,6 +225,7 @@ def _play_solo(
     losses: int | None,
     *,
     close: bool,
+    resume_after: int | None,
 ) -> int:
     """
     Play a list of solo battles.
@@ -222,6 +235,7 @@ def _play_solo(
     :param deck: The number of the deck to play with, if the user wants a certain one.
     :param losses: After how many losses in a row to stop, if after any.
     :param close: Whether to close the instance once the bot stops.
+    :param resume_after: After how many minutes to go on when another device logs in, if at all.
     :return: The exit code.
     """
     until = f"until {series.goal}"
@@ -229,20 +243,22 @@ def _play_solo(
         until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
     choice = [] if deck is None else [f"deck {deck}"]
 
-    def start(reporter: _Reporter) -> _Decide:
-        return Solo(series, reporter.match, reporter.say, losses or inf, deck).step
+    def start(reporter: _Reporter, delay: float | None) -> _Decide:
+        report, tell = reporter.match, reporter.say
+        return Solo(series, report, tell, losses or inf, deck, resume_after=delay).step
 
-    nouns = "battle", "battles"
-    return _play(instance, ", ".join([series.name, *choice, until]), nouns, start, close=close)
+    intro, nouns = ", ".join([series.name, *choice, until]), ("battle", "battles")
+    return _play(instance, intro, nouns, start, close=close, resume_after=resume_after)
 
 
 def _play(
     instance: str | None,
     intro: str,
     nouns: tuple[str, str],
-    start: Callable[[_Reporter], _Decide],
+    start: Callable[[_Reporter, float | None], _Decide],
     *,
     close: bool,
+    resume_after: int | None,
 ) -> int:
     """
     Play until the bot stops, and tell the user about it.
@@ -250,27 +266,35 @@ def _play(
     :param instance: What the user calls the instance to play on.
     :param intro: What is about to be done.
     :param nouns: What one thing that is played is called, and several.
-    :param start: Makes the bot, given whom to tell what happens.
+    :param start: Makes the bot, given whom to tell what happens, and how long to leave the account
+        to another device, in seconds, if it is to come back.
     :param close: Whether to close the instance once the bot stops.
+    :param resume_after: After how many minutes to go on when another device logs in, if at all.
     :return: The exit code.
     """
     console = Console(markup=False, emoji=False, highlight=False, soft_wrap=True)
+    if resume_after is not None:
+        intro += f", resumes {resume_after} min after another login"
+    reason = ""
     try:
         phone = BlueStacks.installed().instance(instance)
         reporter = _Reporter(console, phone.name, nouns)
         reporter.say(f"{phone.name}, {intro}")
         try:
-            play(phone, Reader(), start(reporter), reporter.problem)
+            decide = start(reporter, resume_after and 60 * resume_after)
+            reason = play(phone, Reader(), decide, reporter.problem)
         except KeyboardInterrupt:
             close = False
+        if reason:
+            reporter.say(f"{reason}, closing {phone.name}", "yellow")
         reporter.end()
     except SetupError as error:
         Console(stderr=True, markup=False, highlight=False, soft_wrap=True).print(error)
         return 1
-    if close and not phone.close():
+    if (close or reason) and not phone.close():
         reporter.say(f"{phone.name} didn't close", "red")
         return 1
-    return 0
+    return 1 if reason else 0
 
 
 def _check(

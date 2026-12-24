@@ -22,7 +22,7 @@ def play(
     decide: Callable[[float, Seen | Trouble], Action | None],
     complain: Callable[[str, Image | None], None],
     pause: float = 1,
-) -> None:
+) -> str:
     """
     Start the game, and play until the bot says to stop. Whatever goes wrong meanwhile is its job.
 
@@ -32,6 +32,7 @@ def play(
     :param complain: What to do about a problem, by what to tell the user about it and, if the game
         is started again, the last screen since it last was.
     :param pause: The time between two looks, in seconds.
+    :return: Why the bot stopped, unless what was asked for is done.
     :raise SetupError: When the game isn't installed.
     """
     try:
@@ -51,15 +52,17 @@ def play(
             seen = Trouble.NO_ANSWER if phone.is_open() else Trouble.BLUESTACKS_CLOSED
         try:
             match decide(now, seen):
-                case Stop():
-                    return
+                case Stop(reason):
+                    return reason
                 case Tap(at):
                     phone.tap(at)
                 case Drag(start, end, seconds):
                     phone.drag(start, end, seconds)
-                case Restart(reason):
-                    complain(f"{reason}, restarting", screen)
+                case Restart(reason, seconds):
+                    later = f" in {seconds / 60:.0f} min" if seconds else ""
+                    complain(f"{reason}, restarting{later}", screen)
                     screen = None
+                    time.sleep(seconds)
                     phone.restart_game()
                 case None:
                     pass

@@ -58,6 +58,10 @@ STUCK: Final = 360
 """How long a match, or the way to one, may stand still besides the wait, in seconds."""
 LONGEST: Final = 600
 """How long to wait at most before trying again, in seconds."""
+SOON: Final = 600
+"""How soon, once the bot is back, another login shows that somebody is playing, in seconds."""
+LOGGED_IN: Final = "another device logged in"
+"""What the bot says when it no longer has the account."""
 
 OUR_TURN: Final = frozenset({Sign.END_ANYWAY, Sign.END_TURN})
 """The buttons that end the player's turn: the usual one can bring up the other, to confirm."""
@@ -147,11 +151,16 @@ class Restart:
 
     reason: str
     """What is wrong."""
+    delay: float = 0
+    """How long to wait first, in seconds."""
 
 
 @dataclass(frozen=True, slots=True)
 class Stop:
-    """Stop: what was asked for is done."""
+    """Stop: what was asked for is done, or something came in between."""
+
+    reason: str = ""
+    """What came in between, if anything."""
 
 
 type Action = Tap | Drag | Restart | Stop
@@ -164,7 +173,7 @@ class Result(StrEnum):
     WON = "won"
     LOST = "lost"
     UNKNOWN = "unknown"
-    """The bot didn't see it, because the game closed just then."""
+    """The bot didn't see it, because the game closed or another device logged in just then."""
 
 
 class Match(BaseModel):
@@ -232,11 +241,13 @@ class Pace:
 
 
 @dataclass(slots=True)
-class Watch:
-    """Notices when the game is gone, lost or stuck."""
+class Watch:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
+    """Notices when the game is gone, lost or stuck, or when another device has the account."""
 
     patience: float
     """How long it may stand still, in seconds."""
+    resume_after: float | None = None
+    """How long to leave the account to another device, in seconds, if the bot is to come back."""
     restarts: Pace = field(default_factory=lambda: Pace(60))
     """When it may be started again."""
     errors: Pace = field(default_factory=lambda: Pace(5))
@@ -247,27 +258,49 @@ class Watch:
     """When it last showed something the bot knows."""
     progress: float = 0
     """When a match last got further."""
+    here: bool = False
+    """Whether the bot has logged in or played since it started, or last left the account."""
+    back: float = -inf
+    """When the bot last came back after another device had the account."""
 
     def relax(self) -> None:
-        """Forget past trouble: what comes next has nothing to do with it."""
-        self.restarts, self.errors = Pace(60), Pace(5)
+        """Forget past trouble, as a match goes on: what comes next has nothing to do with it."""
+        self.restarts, self.errors, self.here = Pace(60), Pace(5), True
 
-    def check(self, now: float, seen: Seen | Trouble) -> Restart | None:
+    def check(self, now: float, seen: Seen | Trouble) -> Restart | Stop | None:
         """
-        Tell whether the game has to be started again.
+        Tell whether the game has to be started again, or left alone.
 
         :param now: The time.
         :param seen: What is seen.
-        :return: The order to start it, if so and if it is time.
+        :return: The order to start it, if so and if it is time, or to stop.
         """
+        signs = seen.signs if isinstance(seen, Seen) else {}
+        taken = Sign.TAKEN in signs
+        self.here |= Sign.TITLE in signs
+        if taken and self.here:
+            return self._give_way(now)
         if self.started is None:
             self.started = self.progress = now
             self.known = now + STARTING - UNKNOWN
-        reason = self._reason(now, seen, now - self.started)
+        # A login from before the bot was here is an old one: the user wants the account here now.
+        reason = LOGGED_IN if taken else self._reason(now, seen, now - self.started)
         if reason is None or not self.restarts.take(now):
             return None
         self.started = None
         return Restart(reason)
+
+    def _give_way(self, now: float) -> Restart | Stop:
+        """
+        Leave the account to the device that has logged in to it.
+
+        :param now: The time.
+        :return: The order to stop, or to start the game again, which takes the account back.
+        """
+        if self.resume_after is None or now - self.back < SOON:
+            return Stop(LOGGED_IN)
+        self.here, self.started, self.back = False, None, now + self.resume_after
+        return Restart(LOGGED_IN, self.resume_after)
 
     def _reason(self, now: float, seen: Seen | Trouble, age: float) -> str | None:
         """
@@ -446,6 +479,8 @@ class Bot:
         wait: float = 70,
         matches: float = inf,
         wins: float = inf,
+        *,
+        resume_after: float | None = None,
     ) -> None:
         """
         Get ready for the first match.
@@ -454,12 +489,14 @@ class Bot:
         :param wait: How long to wait for the opponent once their first turn is over, in seconds.
         :param matches: After how many matches to stop.
         :param wins: After how many wins to stop.
+        :param resume_after: How long to leave the account to another device that logs in, in
+            seconds, if the bot is to come back at all.
         """
         self._report: Final = report
         self._wait: Final = wait
         self._left: Final = {"matches": matches, "wins": wins}
         self._course = _Course()
-        self._watch: Final = Watch(STUCK + wait)
+        self._watch: Final = Watch(STUCK + wait, resume_after)
         self._tapped: Final[dict[Sign, float]] = {}
         self._top: tuple[Sign | None, float] = None, 0
 
@@ -473,8 +510,8 @@ class Bot:
         """
         if isinstance(seen, Seen):
             self._note(now, seen)
-        if restart := self._watch.check(now, seen):
-            return restart
+        if order := self._watch.check(now, seen):
+            return order
         return self._answer(now, seen.signs) if isinstance(seen, Seen) else None
 
     def _note(self, now: float, seen: Seen) -> None:
@@ -484,7 +521,7 @@ class Bot:
         :param now: The time.
         :param seen: What is seen.
         """
-        if Sign.START in seen.signs or (
+        if seen.signs.keys() & {Sign.START, Sign.TAKEN} or (
             Sign.SETUP in seen.signs and self._course.over is not None
         ):
             self._finish()

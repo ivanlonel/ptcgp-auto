@@ -25,6 +25,7 @@ MENUS: Final = {
     "solo menu": [Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU],
     "interrupted": [Sign.RESUME_SOLO],
     "splash": [Sign.CONTINUE],
+    "taken": [Sign.TAKEN],
 }
 LEADS: Final = {
     Sign.TITLE: ("home", 5),
@@ -79,6 +80,10 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         """When a look misses the flags of the levels and the numbers of the decks."""
         self.mute: AbstractSet[int] = frozenset()
         """When a tap is lost."""
+        self.logins: AbstractSet[int] = frozenset()
+        """Which battles another device's login costs their result, counted from 1 as played."""
+        self.delays: list[float] = []
+        """How long the bot waited before each restart."""
         self.late = 0
         """How many seconds a page shows without its numbers and levels."""
         self.played: list[tuple[int, int]] = []
@@ -206,8 +211,12 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
             self.page, self.auto, self.shows = "page", False, now + 1
         going_on = self.ends >= 0
         if self.page == "battle" and self.auto and now >= self.ends >= 0:
-            self.end(won=len(self.played) - 1 not in self.losses)
-            self.page, self.shows = "splash", now + 3
+            if len(self.played) in self.logins:
+                self.page, self.ends = "taken", -1
+            else:
+                self.end(won=len(self.played) - 1 not in self.losses)
+                self.page = "splash"
+            self.shows = now + 3
         elif going_on and self.page != "battle" and now - self.left > 120:
             self.ends = -1
 
@@ -228,7 +237,8 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :param action: What it does, if anything.
         """
         match action:
-            case Restart():
+            case Restart(delay=delay):
+                self.delays.append(delay)
                 self.page, self.shows, self.left = "title", now + 40, now
             case Drag() if self.deaf:
                 self.deaf -= 1

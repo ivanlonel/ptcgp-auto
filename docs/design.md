@@ -42,6 +42,7 @@ closed. It looks at the screen about once a second and reacts to what is there:
 | *Quer continuar?*, after a crash                                               | Taps *Sim*. The wait goes on.                                                                                    |
 | *Deseja retomá-la?*, from a solo battle that was interrupted                   | Taps *Não*, which loses that battle: the bot is here for matches                                                 |
 | *Tentar novamente*, or *OK* on the authentication error                        | Taps it, waiting longer after each failure, up to 10 minutes                                                     |
+| *Um login foi realizado em um outro dispositivo*                               | Ends, or [takes the account back later](#when-another-device-logs-in)                                            |
 | *Conexão instável*                                                             | Waits: the game reconnects by itself                                                                             |
 | The title screen or a menu                                                     | Goes back to the event                                                                                           |
 | Nothing it knows for 60 seconds, no progress for 6 minutes, or the game closed | Saves a screenshot and restarts the game, waiting longer each time, up to 10 minutes. It never gives up.         |
@@ -175,6 +176,41 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 - When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
   cause would keep it restarting without the user ever learning what to put right.
 
+## When another device logs in
+
+```text
+> ptcgp-auto event 1 --resume-after 3
+12:31:05  BlueStacks App Player 1, event, waits 70 s, until Ctrl+C, resumes 3 min after another login
+12:32:10  #1 won   opponent quit during turn zero
+12:34:24  #2 unknown  never saw the result
+12:34:24  another device logged in, restarting in 3 min
+12:41:12  #3 unknown  never saw the result
+12:41:12  another device logged in, closing BlueStacks App Player 1
+12:41:12  3 matches in 10 min: 1 won, 2 unknown
+```
+
+An account is open on one device at a time. When the player opens the game on another, or a website
+such as Pokémon Zone logs in for them, the one on BlueStacks has to go: *Um login foi realizado em
+um outro dispositivo. Encerrando o jogo.* It only says so once it next needs the server, as on its
+home screen or after a battle, so a match or a battle is played to its end first. The message then
+comes in place of the result, so the bot counts that one as *unknown*. Once the bot is back, it
+plays a solo battle again if that is still open.
+
+The player may want to play there, so the bot leaves the account alone: it says what happened, closes
+BlueStacks, with or without `--close`, and ends with exit code 1, so that a command chained after it
+doesn't take the account back.
+
+With `--resume-after N` it waits N minutes instead, restarts the game, which takes the account back,
+and goes on. That is for logins that are soon over, such as Pokémon Zone's. When the message comes
+again within 10 minutes of that, somebody is playing there, and the bot ends after all.
+
+If the game was already open when the bot started, the message can be about a login from before that.
+Whoever starts the bot wants the account here, so until its own first login, match or battle, the bot
+restarts the game at once.
+
+The bot can only go by the message. If the game crashes or hangs before it shows it, the restart takes
+the account back, as any restart does.
+
 ## When it stops
 
 Online matches: with Ctrl+C, after `--matches N`, or after `--wins N`, both counted from its start.
@@ -185,6 +221,8 @@ it also closes the BlueStacks instance once the number is reached.
 Solo battles: with Ctrl+C, once all step-up battles or all rewards of the random ones are won, or
 after `--losses N` in a row. `--close` works in both of the last two cases. They also stop
 when there is no deck with the number of `--deck`.
+
+Either kind also stops [when another device logs in](#when-another-device-logs-in).
 
 ## How it reads the screen
 
