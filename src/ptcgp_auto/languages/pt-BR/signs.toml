@@ -17,11 +17,19 @@ at = [160, 1490]
 [choose] # "OK", under the player's decks
 at = [632, 1490]
 
+[claim_all] # "Resgatar Tudo", under the gifts; pale when there are none
+at = [594, 1224]
+until = [822, 1292]
+
+[complete_all] # "Completar Tudo", under missions, lower under themed ones; pale when out of use
+at = [578, 1224]
+until = [836, 1428]
+
 [confirm] # the red "Render-se" that confirms a surrender
 at = [360, 898]
 
-[continue] # "Toque para continuar", on a result's first pages
-at = [232, 1472]
+[continue] # "Toque para continuar": a bit higher on a result's first pages, a bit lower under a
+at = [232, 1481] # card that was received
 
 [decks] # "Escolha um Baralho"
 at = [214, 230]
@@ -39,6 +47,10 @@ at = [656, 697]
 [event] # "Partidas de Evento"
 at = [94, 1004]
 
+[expansions] # "Coleções Temáticas", above the expansions; the list opens low and is drawn up
+at = [200, 122]
+until = [700, 598]
+
 [fight] # "Batalhar!", on a solo battle's page
 at = [374, 1344]
 
@@ -46,14 +58,31 @@ at = [374, 1344]
 at = [116, 650]
 tap = [450, 1065]
 
+[items] # "Itens obtidos", above a box; the more the game lists in it, the higher it is
+at = [280, 150]
+until = [622, 620]
+
 [lost] # "Derrota..."
 at = [236, 322]
 
 [manual] # the switch of "Auto" in a solo battle, while it is off
 at = [736, 272]
 
-[next] # "Próximo", on a result's last page
-at = [373, 1486]
+[mission_group] # "Completar Tudo" in a group of missions, pale or not; the tap is on the «
+at = [590, 1236]
+tap = [100, 1508]
+
+[mission_list] # "Tempo limitado", above the first groups of the list; the tap is on the ✕
+at = [340, 242]
+tap = [450, 1508]
+
+[next] # "Próximo", on a result's last page, and higher up once a new card is registered
+at = [361, 1402]
+until = [539, 1546]
+
+[no_gifts] # "Não há itens para resgatar."; the tap is on the ✕
+at = [248, 740]
+tap = [450, 1508]
 
 [offline] # "Conexão instável"
 at = [348, 686]
@@ -74,6 +103,9 @@ at = [254, 68]
 [recommended] # "Recomendado", on the corner of a deck
 at = [60, 318]
 until = [700, 1240]
+
+[register] # "Deslize a carta para cima para", above a card that is new
+at = [266, 184]
 
 [resume] # "... em progresso. Quer continuar?", after a crash in a battle; the tap is on "Sim"
 at = [100, 670]

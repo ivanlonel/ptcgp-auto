@@ -6,7 +6,7 @@ from typing import Final
 
 import numpy as np
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.testing import assert_array_equal
 
@@ -18,6 +18,9 @@ SIGNS: Final = {
     "battle_auto": {Sign.MENU},
     "battle_manual": {Sign.MENU, Sign.MANUAL, Sign.SECOND},
     "battle_menu": {Sign.VERSUS, Sign.SOLO, Sign.BATTLE_MENU},
+    "card": {Sign.CONTINUE},
+    "collections": {Sign.BACK},
+    "collections_more": {Sign.BACK, Sign.MORE},
     "confirm": {Sign.CONFIRM, Sign.MENU, Sign.CLOCK},
     "decks": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED},
     "decks_chosen": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.RECOMMENDED, Sign.CHOSEN},
@@ -26,15 +29,29 @@ SIGNS: Final = {
     "decks_top": {Sign.DECKS, Sign.CANCEL, Sign.CHOOSE, Sign.CHOSEN},
     "emblem": {Sign.EMBLEM},
     "event": {Sign.START, Sign.BATTLE_MENU},
+    "expansions": {Sign.EXPANSIONS, Sign.DUE, Sign.SERIES, Sign.CLOSE},
+    "expansions_high": {Sign.EXPANSIONS, Sign.DUE, Sign.SERIES, Sign.CLOSE},
+    "expansions_other": {Sign.EXPANSIONS, Sign.SERIES, Sign.CLOSE},
     "fight": {Sign.FIGHT, Sign.AUTO_OFF, Sign.CLOSE},
     "fight_auto": {Sign.FIGHT, Sign.AUTO_ON, Sign.SUITED, Sign.CLOSE},
     "forfeit": {Sign.FORFEIT},
+    "friends": {Sign.THANKS, Sign.CLOSE},
+    "gifts": {Sign.CLAIM_ALL, Sign.CLOSE},
+    "gifts_none": {Sign.NO_GIFTS, Sign.CLOSE},
     "going_first": {Sign.SETUP, Sign.MENU},
     "going_second": {Sign.SETUP, Sign.SECOND, Sign.MENU},
-    "home": {Sign.BATTLE_TAB},
+    "home": {Sign.BATTLE_TAB, Sign.GIFTS},
     "interrupted": {Sign.RESUME},
     "interrupted_solo": {Sign.RESUME_SOLO},
+    "items": {Sign.ITEMS},
+    "items_many": {Sign.ITEMS},
     "lost": {Sign.LOST},
+    "missions": {Sign.COMPLETE_ALL, Sign.MISSION_GROUP, Sign.CLOSE},
+    "missions_done": {Sign.MISSION_GROUP, Sign.CLOSE},
+    "missions_list": {Sign.MISSION_LIST, Sign.CLOSE},
+    "missions_list_collections": {Sign.MISSION_LIST, Sign.DUE, Sign.CLOSE},
+    "missions_list_due": {Sign.MISSION_LIST, Sign.DUE, Sign.CLOSE},
+    "missions_list_loading": {Sign.DUE, Sign.CLOSE},
     "moves_left": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
     "moves_left_three": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
     "no_connection": {Sign.RETRY},
@@ -47,6 +64,8 @@ SIGNS: Final = {
     "randoms_won": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
+    "register": {Sign.REGISTER},
+    "registered": {Sign.NEXT},
     "searching": {Sign.SEARCHING},
     "solo_menu": {Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU},
     "splash": {Sign.CONTINUE},
@@ -67,6 +86,8 @@ SIGNS: Final = {
 }
 """What a person sees on each test screen."""
 READER: Final = Reader()
+UNTIMED: Final = settings(deadline=None)
+"""For reading many screens: a busy computer can need longer for one than Hypothesis allows."""
 
 
 def screen(name: str, language: str = "pt-BR") -> Image:
@@ -102,6 +123,12 @@ def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
         ("title", Sign.TITLE, (450, 1368)),
         ("moves_left", Sign.END_ANYWAY, (646, 1046)),
         ("moves_left_three", Sign.END_ANYWAY, (646, 1142)),
+        ("missions_done", Sign.MISSION_GROUP, (100, 1508)),
+        ("missions_list", Sign.MISSION_LIST, (450, 1508)),
+        ("gifts_none", Sign.NO_GIFTS, (450, 1508)),
+        ("card", Sign.CONTINUE, (450, 1517)),
+        ("registered", Sign.NEXT, (450, 1438)),
+        ("collections_more", Sign.MORE, (728, 575)),
     ],
     ids=[
         "a button",
@@ -111,6 +138,12 @@ def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
         "the title",
         "a box with one line",
         "a box with three lines",
+        "a page of missions, to their list",
+        "the list of missions, back home",
+        "the gifts, back home",
+        "a card",
+        "a card that is new",
+        "all expansions with themed collections",
     ],
 )
 def test_a_tap_goes_where_it_works(name: str, sign: Sign, point: tuple[int, int]) -> None:
@@ -123,12 +156,19 @@ def test_a_tap_goes_where_it_works(name: str, sign: Sign, point: tuple[int, int]
     assert READER.read(screen(name)).signs[sign] == point
 
 
+@UNTIMED
 @given(dx=st.integers(-12, 12), dy=st.integers(-12, 12))
 def test_a_sign_a_little_off_its_place_is_tapped_where_it_is(dx: int, dy: int) -> None:
     """The game shifts some buttons by a few pixels as they come in."""
     shifted = np.roll(screen("thanks"), (dy, dx), axis=(0, 1))
 
     assert READER.read(shifted).signs[Sign.THANKS] == (449 + dx, 1288 + dy)
+
+
+@pytest.mark.parametrize(("name", "dy"), [("splash", -4), ("card", 4)])
+def test_a_text_with_two_places_is_found_a_little_off_both(name: str, dy: int) -> None:
+    """It is 19 pixels lower under a card than on a result, and one sign stands for both."""
+    assert Sign.CONTINUE in READER.read(np.roll(screen(name), dy, axis=0)).signs
 
 
 def test_a_sign_elsewhere_is_not_that_sign() -> None:
@@ -247,6 +287,7 @@ def test_the_numbers_of_the_decks_are_read(name: str, numbers: set[int]) -> None
     assert READER.read(screen(name)).decks.keys() == numbers
 
 
+@UNTIMED
 @given(shift=st.integers(-500, 500))
 def test_a_deck_is_never_taken_for_another(shift: int) -> None:
     """Wherever the decks have scrolled to: a number that is cut off isn't read at all."""
@@ -277,12 +318,14 @@ def test_the_opponents_bench_is_seen(name: str, *, benched: bool) -> None:
     assert READER.read(screen(name)).benched is benched
 
 
+@UNTIMED
 @given(colour=st.tuples(*[st.integers(0, 255)] * 3))
 def test_a_plain_screen_shows_nothing(colour: tuple[int, int, int]) -> None:
     """A fade to one colour is no sign, whatever the colour."""
     assert not READER.read(np.full((1600, 900, 3), colour, np.uint8)).signs
 
 
+@UNTIMED
 @given(seed=st.integers(0, 2**32 - 1))
 def test_noise_shows_nothing(seed: int) -> None:
     """A picture of anything else is no sign."""

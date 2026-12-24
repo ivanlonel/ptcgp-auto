@@ -235,7 +235,7 @@ Either kind also stops [when another device logs in](#when-another-device-logs-i
 
 It takes a screenshot through BlueStacks' debug bridge (adb) and compares a few small areas with
 pictures of the buttons and titles it knows, each within 12 pixels of its usual place. A sign that
-is there scores 0.80 or more out of 1; on 4,296 recorded screens, nothing else scored above 0.70. It
+is there scores 0.80 or more out of 1; on 18,025 recorded screens, nothing else scored above 0.74. It
 taps the middle of the picture it found, never a place it only assumes. The exceptions in online
 matches are a question and a message, each known by its text and answered on a button of its own, and
 the title screen, known by its logo.
