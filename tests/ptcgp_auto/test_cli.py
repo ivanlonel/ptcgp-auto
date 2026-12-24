@@ -2,7 +2,7 @@
 
 import json
 from functools import partial
-from itertools import count, pairwise
+from itertools import count, pairwise, product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Final
@@ -224,6 +224,83 @@ def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
     assert code == 0
 
 
+def test_it_collects_missions_and_gifts_until_none_is_left(
+    folder: Path, phone: Instance, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It looks at the missions again after the gifts, and closes BlueStacks in the end."""
+    clock = iter(range(1_000))  # ends the test if the bot does something else
+    monkeypatch.setattr(
+        "ptcgp_auto.runner.time",
+        SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
+    )
+    (folder / "android").unlink()
+    tell(
+        folder,
+        ("title", Sign.TITLE),
+        ("home", (803, 1400)),
+        ("missions", Sign.COMPLETE_ALL),
+        ("items", (451, 1029)),
+        ("missions_done", Sign.MISSION_GROUP),
+        ("missions_list_collections", Sign.MISSION_LIST),
+        ("home", (803, 1400)),
+        ("missions_list_collections", (814, 1507)),
+        ("collections_more", Sign.MORE),
+        ("expansions_other", (251, 1367)),
+        ("expansions", (801, 1067)),
+        ("collections", Sign.BACK),
+        ("missions_list", Sign.MISSION_LIST),
+        ("home", (803, 1400)),
+        ("missions_list", Sign.MISSION_LIST),
+        ("home", Sign.GIFTS),
+        ("gifts", Sign.CLAIM_ALL),
+        ("items_many", (451, 1355)),
+        ("card", Sign.CONTINUE),
+        ("register", (450, 300)),
+        ("registered", Sign.NEXT),
+        ("friends", Sign.THANKS),
+        ("thanked", Sign.CLOSE),
+        ("gifts_none", Sign.NO_GIFTS),
+        ("home", (803, 1400)),
+        ("missions_list", Sign.MISSION_LIST),
+        ("home", None),
+    )
+
+    code, lines, errors = run("collect", "coleção", "--close")
+
+    assert not errors
+    assert lines == [
+        f"{phone.name}, missions and gifts, until none is left",
+        "took the rewards of missions",
+        "took the gifts",
+        "registered a new card",
+        "sent thanks",
+        "nothing is left to collect",
+    ]
+    assert code == 0
+    assert not phone.is_open()
+    assert not (folder / "ptcgp-auto").exists(), "there is nothing to keep"
+
+
+@pytest.mark.parametrize(
+    ("arguments", "resumes"),
+    [([], ""), (["--resume-after", "3"], ", resumes 3 min after another login")],
+)
+def test_it_says_what_it_will_collect(
+    run: Run,
+    phone: Instance,
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: list[str],
+    resumes: str,
+) -> None:
+    """There is no sum in the end, as there is nothing to count."""
+    monkeypatch.setattr("ptcgp_auto.cli.play", lambda *_: None)
+
+    code, lines, _ = run("collect", "cole", *arguments)
+
+    assert lines == [f"{phone.name}, missions and gifts, until none is left{resumes}"]
+    assert code == 0
+
+
 @pytest.mark.parametrize(
     ("arguments", "intro"),
     [
@@ -352,7 +429,7 @@ def test_ctrl_c_ends_it_like_any_other_end(run: Run, monkeypatch: pytest.MonkeyP
     assert not closed
 
 
-@pytest.mark.parametrize("command", ["event", "step-up", "random"])
+@pytest.mark.parametrize("command", ["event", "step-up", "random", "collect"])
 def test_an_account_that_another_device_took_is_left_to_it(
     run: Run, phone: Instance, monkeypatch: pytest.MonkeyPatch, command: str
 ) -> None:
@@ -373,7 +450,7 @@ def test_an_account_that_another_device_took_is_left_to_it(
     assert code == 1
 
 
-@pytest.mark.parametrize("command", ["event", "step-up", "random"])
+@pytest.mark.parametrize("command", ["event", "step-up", "random", "collect"])
 def test_the_account_is_taken_back_after_the_minutes_asked_for(
     run: Run, monkeypatch: pytest.MonkeyPatch, command: str
 ) -> None:
@@ -381,7 +458,7 @@ def test_the_account_is_taken_back_after_the_minutes_asked_for(
     decided: list[Action | None] = []
 
     def login(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
-        for now, sign in enumerate([Sign.MENU, Sign.TAKEN]):
+        for now, sign in enumerate([Sign.TITLE, Sign.TAKEN]):
             decided.append(decide(now, see(sign)))
 
     monkeypatch.setattr("ptcgp_auto.cli.play", login)
@@ -475,8 +552,13 @@ def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str
     assert code != 0
 
 
-@pytest.mark.parametrize("option", ["--losses", "--deck", "--resume-after"])
-@pytest.mark.parametrize("command", ["step-up", "random"])
+@pytest.mark.parametrize(
+    ("command", "option"),
+    [
+        *product(["step-up", "random"], ["--losses", "--deck", "--resume-after"]),
+        ("collect", "--resume-after"),
+    ],
+)
 def test_none_at_all_cannot_be_asked_for(run: Run, command: str, option: str) -> None:
     """No losses would stop it before the first battle, and the decks count from 1."""
     code, lines, errors = run(command, "cole", option, "0")
