@@ -174,6 +174,11 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 - A solo battle has no steps the bot can tell apart, and may last 50 turns, so it gets 30 minutes.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
   so on. A match that gets further shows that all is well again, and the waits start over.
+- When the game closes and no match has got further since the last restart, the bot closes BlueStacks,
+  too, and opens it again. Crashes can come from BlueStacks itself: one night the game crashed at
+  five of six battle loads, however often it was restarted, until BlueStacks was opened again. That
+  takes longer, and the window comes up in front of all others, so the first restart leaves
+  BlueStacks alone. So does a restart over a lost connection or a screen the bot doesn't know.
 - When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
   cause would keep it restarting without the user ever learning what to put right.
 

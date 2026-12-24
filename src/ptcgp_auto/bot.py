@@ -154,6 +154,15 @@ class Restart:
     """What is wrong."""
     delay: float = 0
     """How long to wait first, in seconds."""
+    bluestacks: bool = False
+    """Whether to close BlueStacks and open it again, too, even if it answers."""
+
+    @property
+    def story(self) -> str:
+        """What is wrong and what the bot does about it, in a few words."""
+        what = " BlueStacks" if self.bluestacks else ""
+        later = f" in {self.delay / 60:.0f} min" if self.delay else ""
+        return f"{self.reason}, restarting{what}{later}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,10 +295,12 @@ class Watch:  # pylint: disable=too-many-instance-attributes  # one per thing to
             self.known = now + STARTING - UNKNOWN
         # A login from before the bot was here is an old one: the user wants the account here now.
         reason = LOGGED_IN if taken else self._reason(now, seen, now - self.started)
+        again = self.restarts.due > -inf
         if reason is None or not self.restarts.take(now):
             return None
         self.started = None
-        return Restart(reason)
+        # If starting the game again didn't end its crashes, they may come from BlueStacks itself.
+        return Restart(reason, bluestacks=again and seen is Trouble.GAME_CLOSED)
 
     def _give_way(self, now: float) -> Restart | Stop:
         """

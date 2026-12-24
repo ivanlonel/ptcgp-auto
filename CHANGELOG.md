@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- When the game keeps crashing, the bot restarts BlueStacks, too
 - When another device logs in to the account, the bot closes BlueStacks and stops. With `--resume-after` it waits as many minutes instead, takes the account back and goes on
 - `ptcgp-auto random` plays the solo random battles with the game's own auto-battle, until every level has paid all its rewards
 - `--deck` names the deck for `ptcgp-auto step-up` and `ptcgp-auto random`, by its number in the game

@@ -287,6 +287,14 @@ def test_an_interrupted_battle_goes_on() -> None:
     assert len(game.played) == 2
 
 
+@pytest.mark.parametrize("game", [SoloGame(2, [True]), RandomGame()])
+def test_a_game_that_closes_at_every_battle_needs_bluestacks_opened_again(game: SoloGame) -> None:
+    """It happened for real: starting the game again only led to the next crash."""
+    game.broken = True
+
+    assert play(game)[-1].startswith("all ")
+
+
 def test_another_device_that_logs_in_gets_the_account_after_the_battle() -> None:
     """It is played to its end, but the message comes before the page with the result."""
     told: list[str] = []
