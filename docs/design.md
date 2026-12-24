@@ -5,9 +5,9 @@ What ptcgp-auto does, and why. A change that alters behaviour changes this page 
 ## Goal
 
 Many players run the same loop for the rewards of Pokémon TCG Pocket's online matches: start a
-match, wait, and surrender. When two of them meet, the one who waits longer wins. ptcgp-auto waits
-about 70 seconds into its first turn, and surrenders when the opponent doesn't, so that no match
-takes long.
+match, wait, and surrender. When two of them meet, the one who waits longer wins. ptcgp-auto passes
+if it plays first, waits about 70 seconds once the opponent's first turn is over, and surrenders
+when the opponent doesn't, so that no match takes long.
 
 It comes in stages, each started once the one before works:
 
@@ -31,33 +31,44 @@ This page describes all of them but the ranked matches.
 It starts from anywhere: the title screen, any menu, with the game closed, or with BlueStacks
 closed. It looks at the screen about once a second and reacts to what is there:
 
-| It sees                                                                        | It does                                                                                                   |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| *Batalhar!* on the event's screen                                              | Starts a match                                                                                            |
-| Turn zero                                                                      | Tries each card of the hand until a Basic Pokémon lands, then taps *Batalhar*                             |
-| Our first turn (*Encerrar turno*)                                              | Surrenders at once if the opponent is really playing; otherwise waits, then surrenders. It plays nothing. |
-| The result's pages                                                             | Taps through them, and always sends *Valeu!*, after a loss too                                            |
-| *Quer continuar?*, after a crash                                               | Taps *Sim*. The wait goes on.                                                                             |
-| *Deseja retomá-la?*, from a solo battle that was interrupted                   | Taps *Não*, which loses that battle: the bot is here for matches                                          |
-| *Tentar novamente*, or *OK* on the authentication error                        | Taps it, waiting longer after each failure, up to 10 minutes                                              |
-| *Conexão instável*                                                             | Waits: the game reconnects by itself                                                                      |
-| The title screen or a menu                                                     | Goes back to the event                                                                                    |
-| Nothing it knows for 60 seconds, no progress for 6 minutes, or the game closed | Saves a screenshot and restarts the game, waiting longer each time, up to 10 minutes. It never gives up.  |
-| BlueStacks closed                                                              | Opens the instance                                                                                        |
+| It sees                                                                        | It does                                                                                                          |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| *Batalhar!* on the event's screen                                              | Starts a match                                                                                                   |
+| Turn zero                                                                      | Tries each card of the hand until a Basic Pokémon lands, then taps *Batalhar*                                    |
+| The match's first turn, if it is ours (*Encerrar turno*)                       | Surrenders at once if the opponent has a bench already; otherwise passes: taps *Encerrar turno* until it is gone |
+| *Encerrar seu turno?*, which the game asks when there are moves left           | Taps *OK* if it is passing. It leaves *Não exibir novamente* alone                                               |
+| Our turn after the opponent's first (*Encerrar turno*)                         | Surrenders at once if the opponent is really playing; otherwise waits, then surrenders. It plays nothing.        |
+| The result's pages                                                             | Taps through them, and always sends *Valeu!*, after a loss too                                                   |
+| *Quer continuar?*, after a crash                                               | Taps *Sim*. The wait goes on.                                                                                    |
+| *Deseja retomá-la?*, from a solo battle that was interrupted                   | Taps *Não*, which loses that battle: the bot is here for matches                                                 |
+| *Tentar novamente*, or *OK* on the authentication error                        | Taps it, waiting longer after each failure, up to 10 minutes                                                     |
+| *Conexão instável*                                                             | Waits: the game reconnects by itself                                                                             |
+| The title screen or a menu                                                     | Goes back to the event                                                                                           |
+| Nothing it knows for 60 seconds, no progress for 6 minutes, or the game closed | Saves a screenshot and restarts the game, waiting longer each time, up to 10 minutes. It never gives up.         |
+| BlueStacks closed                                                              | Opens the instance                                                                                               |
 
 ## When it surrenders
 
-The wait starts with our first real turn. Turn zero, when both players put their first Pokémon down,
-doesn't count: an opponent who uses all of it is probably waiting too, so they are more likely to
-give up.
+The wait starts with our turn after the opponent's first. When we play first, the bot passes at once,
+and does everything else as if the opponent had begun: they get a whole turn to give up in, and how
+they use it shows whether they are really playing. An opponent who has a bench by then gets no turn:
+that shows it already. Only turn zero says who plays first. In a match that the bot joins later it
+passes no turn, and waits from the first one of ours that it sees.
+
+Turn zero, when both players put their first Pokémon down, doesn't count: an opponent who uses all of
+it is probably waiting too, so they are more likely to give up.
 
 An opponent who is really playing won't give up, so waiting for them only takes time. They are when
 one of these holds:
 
 - They ended their own first turn before its 90 seconds ran out. The bot may see it begin a moment
-  late, so only less than 85 seconds count, and only if it saw the turn begin.
-- They have a Pokémon on their bench in our turn, in two looks in a row. With a wait that outlasts
-  our first turn this can show later too, and the bot surrenders then.
+  late, so only less than 85 seconds count, and only if it saw the turn begin. After a pass, it
+  counts from the last look at our turn, and not at all if the match was out of sight within 5 seconds
+  of it, as after a lost connection: the pass may have got lost, and our turn may be the same one
+  still. Later that says nothing: a coin toss of theirs hides the board too.
+- They have a Pokémon on their bench in our turn, in two looks in a row. The bot looks for one before
+  it passes, too, and a single look that shows one puts the pass off until the next. With a wait that
+  outlasts our turn, a bench can also show in a later one, and the bot surrenders then.
 
 Every opponent gets the same wait: 70 seconds, unless `--wait` says otherwise. A match has no time
 limit of its own.
@@ -157,7 +168,7 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 
 - A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
 - The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
-  start, turn zero, the battle, our first turn and the result.
+  start, turn zero, the battle, the turn it waits in and the result.
 - A solo battle has no steps the bot can tell apart, and may last 50 turns, so it gets 30 minutes.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
   so on. A match that gets further shows that all is well again, and the waits start over.

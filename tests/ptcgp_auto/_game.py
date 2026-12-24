@@ -75,15 +75,18 @@ def see(*signs: Sign, benched: bool = False) -> Seen:
 class Game:  # pylint: disable=too-many-instance-attributes  # one per thing that happens in it
     """The game, from the event's screen through a match and back to it, as often as asked."""
 
-    def __init__(self, opponent: Opponent, basic: int, closes: AbstractSet[int]) -> None:
+    def __init__(
+        self, opponent: Opponent, basic: int, closes: AbstractSet[int], *, asks: bool
+    ) -> None:
         """
         Open the game on the event's screen.
 
         :param opponent: What the opponent does.
         :param basic: Which card of the hand is a Basic Pokémon.
         :param closes: When the game closes by itself.
+        :param asks: Whether it asks before it ends the bot's turn, as it does with moves left.
         """
-        self.opponent, self.basic, self.closes = opponent, basic, closes
+        self.opponent, self.basic, self.closes, self.asks = opponent, basic, closes, asks
         self.page, self.shows, self.left = "event", 0, 0
         self.panel: list[Sign] = []
         self.begin(-1)
@@ -96,6 +99,7 @@ class Game:  # pylint: disable=too-many-instance-attributes  # one per thing tha
         """
         self.began, self.placed, self.battle, self.turn, self.over = now, -1, -1, -1, -1
         self.won = self.shown = self.thanked = self.surrendered = False
+        self.asking = self.passed = False
 
     @property
     def going_on(self) -> bool:
@@ -111,7 +115,7 @@ class Game:  # pylint: disable=too-many-instance-attributes  # one per thing tha
         """
         self.pass_time(now)
         if now in self.closes:
-            self.page, self.left = "closed", now
+            self.page, self.left, self.asking = "closed", now, False
         if self.page == "closed":
             return Trouble.GAME_CLOSED
         if now < self.shows:
@@ -171,11 +175,9 @@ class Game:  # pylint: disable=too-many-instance-attributes  # one per thing tha
         if self.battle < 0 or now < self.battle:
             return see(Sign.MENU)
         ours = self.turn <= now and (now - self.turn) % 100 < 90
+        button = [Sign.END_ANYWAY if self.asking else Sign.END_TURN] if ours else []
         return see(
-            Sign.CLOCK,
-            *(self.panel or [Sign.MENU]),
-            *([Sign.END_TURN] if ours else []),
-            benched=self.opponent.benched,
+            Sign.CLOCK, *(self.panel or [Sign.MENU]), *button, benched=self.opponent.benched
         )
 
     def take(self, now: int, action: Action | None) -> None:
@@ -214,6 +216,13 @@ class Game:  # pylint: disable=too-many-instance-attributes  # one per thing tha
                 self.page, self.shows = "thanks", now + 1
             case Sign.BATTLE:
                 self.placed, self.panel = now + 1, []
+            case Sign.END_TURN if self.asks:
+                self.asking = True
+            case Sign.END_TURN | Sign.END_ANYWAY:
+                self.asking, self.passed = False, True
+                self.turn = now + 6 + self.opponent.turn
+            case Sign.MENU if self.asking:  # a tap beside the question closes it
+                self.asking = False
             case Sign.MENU:
                 self.panel = [Sign.SURRENDER]
             case Sign.SURRENDER:
