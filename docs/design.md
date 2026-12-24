@@ -14,6 +14,7 @@ It comes in stages, each started once the one before works:
 1. Online matches: event matches first, ranked matches when a season opens.
 1. Solo step-up battles, with the game's own auto-battle, until all are won.
 1. Solo random battles, with the game's own auto-battle, until all rewards are won.
+1. The rewards of missions, and the gifts, until none is left.
 
 This page describes all of them but the ranked matches.
 
@@ -158,11 +159,62 @@ chosen, after a loss too: against another opponent each time, one loss says litt
 **Losses.** With `--losses N` it stops after N losses in a row, whatever their levels. Without it, it
 goes on, as points of lost battles count too.
 
+## What it does with missions and gifts
+
+```text
+> ptcgp-auto collect 1 --close
+12:31:05  BlueStacks App Player 1, missions and gifts, until none is left
+12:31:46  took the rewards of missions
+12:32:18  took the gifts
+12:32:31  registered a new card
+12:32:46  sent thanks
+12:33:31  nothing is left to collect
+```
+
+The bot completes all missions that are ready, takes their rewards, and then claims all gifts. What
+it receives can complete other missions, so whenever it has received something, it looks at both
+again. So it does after a restart, as somebody may have played meanwhile. It ends once neither has
+shown anything new.
+
+| It sees                                             | It does                                                                                                   |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The home screen                                     | Opens the missions, and the gifts once no mission is left. After both, it stops                           |
+| *Completar Tudo*, in a group of missions            | Taps it as long as it is lit: once to complete the missions, and again to take their rewards              |
+| *Completar Tudo*, pale                              | Goes back to the list of missions                                                                         |
+| The list of missions                                | Opens what has a *!*. Without one, it goes home                                                           |
+| *Coleções Temáticas*, with a red dot on *Veja mais* | Opens the list of all expansions, there the series with a red dot, and scrolls down to the one with a *!* |
+| *Resgatar Tudo*, lit                                | Taps it, which claims all gifts                                                                           |
+| *Itens obtidos*                                     | Taps *OK*                                                                                                 |
+| A card it received                                  | Taps on. One that is new it swipes up, which registers it                                                 |
+| *Valeu!*                                            | Taps it. The game asks once for all friends who sent a card                                               |
+| *Não há itens para resgatar.*                       | Goes home after 5 seconds: that question may still come                                                   |
+
+Whatever goes wrong is handled as in online matches.
+
+**The marks.** When the missions are opened from the home screen, the game shows the first group that
+has something to collect, and otherwise the list. So the bot goes by the *!* only in a list that came
+up that way. The list goes on below, but nothing marked can be there then.
+
+A *!* can also mean mere news, with nothing to take. It is gone once somebody has looked and the
+missions are opened again. But the themed collections have one *!* for all expansions, which can
+each have news, and a tap can get lost. So the bot opens what has the same mark up to 5 times
+without finding anything. If it is still there after that, the bot goes on and says in the end that
+nothing is left to collect *except what the list of missions still marks*.
+
+A mark hops every 3 seconds, and isn't found for a moment then. So the bot goes by its last two looks.
+On a computer that takes about 3 seconds for each, both can miss it, and a reward may be left until
+the next time. At about 1.5 seconds, that only makes a search among the expansions longer.
+
+**Slow computers.** After each tap the bot ignores its next look, which can still show the page from
+before. The next page often has another button in the same place, such as the ✕ under the question
+whether to send *Valeu!*, where a card had *Toque para continuar*.
+
 ## When a battle was interrupted
 
 After a crash the game asks whether to go on with the battle. Both solo commands do, whichever solo
 battle it was, and count it. An online match they go on with too, but without playing it.
-`event` goes on with an online match, and gives up a solo battle.
+`event` goes on with an online match, and gives up a solo battle. `collect` gives up either, as it
+plays none.
 
 ## When it restarts the game
 
@@ -170,15 +222,17 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 
 - A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
 - The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
-  start, turn zero, the battle, the turn it waits in and the result.
+  start, turn zero, the battle, the turn it waits in and the result. With missions and gifts, it is
+  each thing the bot takes, registers or sends thanks for, and each mark it opens.
 - A solo battle has no steps the bot can tell apart, and may last 50 turns, so it gets 30 minutes.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
-  so on. A match that gets further shows that all is well again, and the waits start over.
-- When the game closes and no match has got further since the last restart, the bot closes BlueStacks,
-  too, and opens it again. Crashes can come from BlueStacks itself: one night the game crashed at
-  five of six battle loads, however often it was restarted, until BlueStacks was opened again. That
-  takes longer, and the window comes up in front of all others, so the first restart leaves
-  BlueStacks alone. So does a restart over a lost connection or a screen the bot doesn't know.
+  so on. A match that gets further shows that all is well again, and the waits start over. So does
+  anything that was collected.
+- When the game closes and nothing of that has happened since the last restart, the bot closes
+  BlueStacks, too, and opens it again. Crashes can come from BlueStacks itself: one night the game
+  crashed at five of six battle loads, however often it was restarted, until BlueStacks was opened
+  again. That takes longer, and the window comes up in front of all others, so the first restart
+  leaves BlueStacks alone. So does a restart over a lost connection or a screen the bot doesn't know.
 - When a start, a restart or a tap fails, the bot tells why and goes on. Without that, a lasting
   cause would keep it restarting without the user ever learning what to put right.
 
@@ -212,8 +266,8 @@ and goes on. That is for logins that are soon over, such as Pokémon Zone's. Whe
 again within 10 minutes of that, somebody is playing there, and the bot ends after all.
 
 If the game was already open when the bot started, the message can be about a login from before that.
-Whoever starts the bot wants the account here, so until its own first login, match or battle, the bot
-restarts the game at once.
+Whoever starts the bot wants the account here, so until its own first login, match or battle, or the
+first thing it collects, the bot restarts the game at once.
 
 The bot can only go by the message. If the game crashes or hangs before it shows it, the restart takes
 the account back, as any restart does.
@@ -229,7 +283,10 @@ Solo battles: with Ctrl+C, once all step-up battles or all rewards of the random
 after `--losses N` in a row. `--close` works in both of the last two cases. They also stop
 when there is no deck with the number of `--deck`.
 
-Either kind also stops [when another device logs in](#when-another-device-logs-in).
+Missions and gifts: with Ctrl+C, or once nothing is left to collect. With `--close`, it also closes
+the instance then.
+
+All of them also stop [when another device logs in](#when-another-device-logs-in).
 
 ## How it reads the screen
 
@@ -248,6 +305,13 @@ scrolls by about half a screen at a time, slowly, because a quick swipe would sk
 end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
 reward it found and the deck below the tag, and opens the decks, and among them the player's own, by
 tapping places it knows.
+
+With missions and gifts, the bot taps some places that it knows only from their page: the button of
+the missions on the home screen, the house in the bottom bar, the « and the ✕ below the missions and
+the gifts, and, in the list of expansions, the tab of the next series. What has a *!* it taps a
+little inside the corner that the mark is on. A box with items grows with them, from the middle of
+the screen, so the height of its title says where its *OK* is. A button that is out of use is pale,
+and the bot tells it by its contrast.
 
 A deck's number is white on any colour, so it is read by its digits' shapes alone, in two sizes: among
 the decks and on a battle's page. Whether a level's counter is full needs no reading: the bot compares
@@ -280,15 +344,16 @@ shorter ways do harm: shutting Android down makes BlueStacks report a crash, and
 
 ## What it leaves alone
 
-It plays no card itself after an online match's first Basic Pokémon, claims no reward, opens no pack
-and sends no friend request.
+It plays no card itself after an online match's first Basic Pokémon, opens no pack, spends nothing and
+sends no friend request. Only `collect` claims rewards and gifts.
 
 ## What it writes
 
 In `%LOCALAPPDATA%\ptcgp-auto`:
 
 - `matches.jsonl`, a line of JSON per match: its result, who went first, how long the opponent took
-  in turn zero, and when they gave up. A solo battle's line has its result and how long it took.
+  in turn zero, and when they gave up. A solo battle's line has its result and how long it took. What
+  `collect` takes isn't kept.
 - `problems`, a folder with the last 50 screenshots from right before a restart. They show player
   names, so they never go into the repository.
 
