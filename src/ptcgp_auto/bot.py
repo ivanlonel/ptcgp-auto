@@ -81,6 +81,7 @@ OVER: Final = frozenset({Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.THANKS, Sig
 ORDER: Final = (
     Sign.RESUME,
     Sign.RESUME_SOLO,
+    Sign.FORFEIT,
     Sign.RETRY,
     Sign.OK,
     Sign.OFFLINE,
@@ -521,7 +522,7 @@ class Bot:
         :param now: The time.
         :param seen: What is seen.
         """
-        if seen.signs.keys() & {Sign.START, Sign.TAKEN} or (
+        if seen.signs.keys() & {Sign.START, Sign.FORFEIT, Sign.TAKEN} or (
             Sign.SETUP in seen.signs and self._course.over is not None
         ):
             self._finish()

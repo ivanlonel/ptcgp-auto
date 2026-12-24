@@ -42,6 +42,10 @@ at = [94, 1004]
 [fight] # "Batalhar!", on a solo battle's page
 at = [374, 1344]
 
+[forfeit] # "Uma batalha que não terminou corretamente será encerrada agora."; the tap is on "OK"
+at = [116, 650]
+tap = [450, 1065]
+
 [lost] # "Derrota..."
 at = [236, 322]
 

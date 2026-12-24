@@ -41,6 +41,7 @@ closed. It looks at the screen about once a second and reacts to what is there:
 | The result's pages                                                             | Taps through them, and always sends *Valeu!*, after a loss too                                                   |
 | *Quer continuar?*, after a crash                                               | Taps *Sim*. The wait goes on.                                                                                    |
 | *Deseja retomá-la?*, from a solo battle that was interrupted                   | Taps *Não*, which loses that battle: the bot is here for matches                                                 |
+| *Uma batalha que não terminou corretamente será encerrada agora*               | Taps *OK*. The match was cut off when [another device logged in](#when-another-device-logs-in)                   |
 | *Tentar novamente*, or *OK* on the authentication error                        | Taps it, waiting longer after each failure, up to 10 minutes                                                     |
 | *Um login foi realizado em um outro dispositivo*                               | Ends, or [takes the account back later](#when-another-device-logs-in)                                            |
 | *Conexão instável*                                                             | Waits: the game reconnects by itself                                                                             |
@@ -194,7 +195,8 @@ such as Pokémon Zone logs in for them, the one on BlueStacks has to go: *Um log
 um outro dispositivo. Encerrando o jogo.* It only says so once it next needs the server, as on its
 home screen or after a battle, so a match or a battle is played to its end first. The message then
 comes in place of the result, so the bot counts that one as *unknown*. Once the bot is back, it
-plays a solo battle again if that is still open.
+plays a solo battle again if that is still open. A match counts as lost: the game says so when the
+next one is sought, and the bot taps *OK*.
 
 The player may want to play there, so the bot leaves the account alone: it says what happened, closes
 BlueStacks, with or without `--close`, and ends with exit code 1, so that a command chained after it
@@ -229,9 +231,9 @@ Either kind also stops [when another device logs in](#when-another-device-logs-i
 It takes a screenshot through BlueStacks' debug bridge (adb) and compares a few small areas with
 pictures of the buttons and titles it knows, each within 12 pixels of its usual place. A sign that
 is there scores 0.80 or more out of 1; on 4,296 recorded screens, nothing else scored above 0.70. It
-taps the middle of the picture it found, never a place it only assumes. The two exceptions in online
-matches are a question, known by its text and answered on a button of its own, and the title screen,
-known by its logo.
+taps the middle of the picture it found, never a place it only assumes. The exceptions in online
+matches are a question and a message, each known by its text and answered on a button of its own, and
+the title screen, known by its logo.
 
 The more moves the game lists under *Encerrar seu turno?*, the lower its *OK* is, so the bot looks for
 it wherever one to four of them put it.

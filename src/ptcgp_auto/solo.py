@@ -39,6 +39,7 @@ ORDER: Final = (
     Sign.OK,
     Sign.RESUME,
     Sign.RESUME_SOLO,
+    Sign.FORFEIT,
     Sign.OFFLINE,
     Sign.DECKS,
     Sign.FIGHT,

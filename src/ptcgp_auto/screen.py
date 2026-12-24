@@ -119,6 +119,8 @@ class Sign(StrEnum):
     """The button of the event matches."""
     FIGHT = "fight"
     """The button that starts a solo battle, on its page."""
+    FORFEIT = "forfeit"
+    """The message that a match whose end the game missed now counts as lost."""
     LOST = "lost"
     """The title of a defeat."""
     MANUAL = "manual"

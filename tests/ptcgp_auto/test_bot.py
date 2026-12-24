@@ -99,6 +99,7 @@ def bot_fixture(played: list[Match]) -> Bot:
         Sign.EVENT,
         Sign.START,
         Sign.RESUME,
+        Sign.FORFEIT,
         Sign.RETRY,
         Sign.OK,
         Sign.BATTLE,
@@ -750,6 +751,20 @@ def test_another_device_that_logs_in_gets_the_account(bot: Bot, played: list[Mat
 
     assert done[2] == Stop(LOGIN)
     assert [match.result for match in played] == [Result.WON]
+
+
+def test_a_match_that_ends_late_is_not_counted_again(bot: Bot, played: list[Match]) -> None:
+    """Another login had cut off its end, and it was counted then. Its result may show now."""
+    tell(
+        bot,
+        during(0, 1, EVENT),
+        during(1, 4, see(Sign.SEARCHING)),
+        during(4, 5, see(Sign.FORFEIT)),
+        during(5, 6, LOST),
+        during(6, 7, EVENT),
+    )
+
+    assert not played
 
 
 def test_the_account_can_be_taken_back_later() -> None:
