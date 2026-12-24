@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from ptcgp_auto.bluestacks import BlueStacks, Instance
-from ptcgp_auto.bot import Stop
+from ptcgp_auto.bot import Restart, Stop
 from ptcgp_auto.cli import main
 from ptcgp_auto.runner import play
 from ptcgp_auto.screen import Reader, Sign, decode
@@ -234,6 +234,10 @@ def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
             ["random", "cole", "--losses", "4"],
             "random battles, until all rewards are won or 4 in a row are lost",
         ),
+        (
+            ["step-up", "cole", "--resume-after", "3"],
+            "step-up battles, until all are won, resumes 3 min after another login",
+        ),
     ],
 )
 def test_it_says_how_it_will_play_solo_battles(
@@ -296,6 +300,7 @@ def test_it_stops_after_the_losses_in_a_row_asked_for(
         (["--wins", "1"], "stops at 1 win"),
         (["--matches", "1"], "stops at 1 match"),
         (["--matches", "20", "--wins", "5"], "stops at 5 wins or 20 matches"),
+        (["--resume-after", "1"], "until Ctrl+C, resumes 1 min after another login"),
     ],
 )
 def test_it_says_when_it_will_stop(
@@ -345,6 +350,45 @@ def test_ctrl_c_ends_it_like_any_other_end(run: Run, monkeypatch: pytest.MonkeyP
     assert lines[1:] == ["#1 won   opponent quit during turn zero", "1 match in 0 min: 1 won"]
     assert code == 0
     assert not closed
+
+
+@pytest.mark.parametrize("command", ["event", "step-up", "random"])
+def test_an_account_that_another_device_took_is_left_to_it(
+    run: Run, phone: Instance, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """BlueStacks closes without ``--close``, and a command chained after it doesn't start."""
+    closed: list[Instance] = []
+
+    def close(instance: Instance) -> bool:
+        closed.append(instance)
+        return True
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", lambda *_: "another device logged in")
+    monkeypatch.setattr(Instance, "close", close)
+
+    code, lines, _ = run(command, "cole")
+
+    assert lines[1] == f"another device logged in, closing {phone.name}"
+    assert closed == [phone]
+    assert code == 1
+
+
+@pytest.mark.parametrize("command", ["event", "step-up", "random"])
+def test_the_account_is_taken_back_after_the_minutes_asked_for(
+    run: Run, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """The bot itself counts in seconds."""
+    decided: list[Action | None] = []
+
+    def login(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
+        for now, sign in enumerate([Sign.MENU, Sign.TAKEN]):
+            decided.append(decide(now, see(sign)))
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", login)
+
+    run(command, "cole", "--resume-after", "3")
+
+    assert decided[1:] == [Restart("another device logged in", 180)]
 
 
 def test_a_problem_is_told_and_its_picture_kept(
@@ -419,6 +463,7 @@ def test_a_wrong_setup_ends_it_with_a_message(run: Run) -> None:
         (["--matches", "0"], "Must be >= 1"),
         (["--wins", "-1"], "Must be >= 1"),
         (["--wait", "-1"], "Must be >= 0"),
+        (["--resume-after", "0"], "Must be >= 1"),
     ],
 )
 def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str) -> None:
@@ -430,7 +475,7 @@ def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str
     assert code != 0
 
 
-@pytest.mark.parametrize("option", ["--losses", "--deck"])
+@pytest.mark.parametrize("option", ["--losses", "--deck", "--resume-after"])
 @pytest.mark.parametrize("command", ["step-up", "random"])
 def test_none_at_all_cannot_be_asked_for(run: Run, command: str, option: str) -> None:
     """No losses would stop it before the first battle, and the decks count from 1."""

@@ -28,6 +28,8 @@ BENCHED: Final = see(Sign.END_TURN, Sign.MENU, Sign.CLOCK, benched=True)
 ASKED: Final = see(Sign.END_ANYWAY, Sign.MENU, Sign.CLOCK)
 WON: Final = see(Sign.WON, Sign.NEXT)
 LOST: Final = see(Sign.LOST, Sign.NEXT)
+TAKEN: Final = see(Sign.TAKEN)
+LOGIN: Final = "another device logged in"
 
 type Look = tuple[float, Seen | Trouble]
 
@@ -740,6 +742,75 @@ def test_an_error_after_a_match_is_answered_at_once(bot: Bot) -> None:
     tell(bot, during(400, 401, TURN_ZERO))
 
     assert tell(bot, during(401, 402, see(Sign.RETRY))) == {401: tap(Sign.RETRY)}
+
+
+def test_another_device_that_logs_in_gets_the_account(bot: Bot, played: list[Match]) -> None:
+    """The player may want to play there. The match was played to its end first, so it counts."""
+    done = tell(bot, during(0, 1, TURN_ZERO), during(1, 2, WON), during(2, 3, TAKEN))
+
+    assert done[2] == Stop(LOGIN)
+    assert [match.result for match in played] == [Result.WON]
+
+
+def test_the_account_can_be_taken_back_later() -> None:
+    """However long that takes, the game then gets its time to start, as after any restart."""
+    bot = Bot(lambda _: None, resume_after=3600)
+    tell(bot, during(0, 1, TURN_ZERO))
+
+    assert bot.step(1, TAKEN) == Restart(LOGIN, 3600)
+    assert not tell(bot, during(3602, 3780, NOTHING))
+
+
+@pytest.mark.parametrize(("later", "expected"), [(599, Stop(LOGIN)), (600, Restart(LOGIN, 180))])
+def test_an_account_that_is_soon_taken_again_is_in_use(later: int, expected: Action) -> None:
+    """Whoever is playing there would be thrown out again and again."""
+    bot = Bot(lambda _: None, resume_after=180)
+    tell(bot, during(0, 1, TURN_ZERO), during(1, 2, TAKEN), during(200, 201, see(Sign.TITLE)))
+
+    assert bot.step(1 + 180 + later, TAKEN) == expected
+
+
+def test_a_login_after_the_bots_own_is_a_new_one(bot: Bot) -> None:
+    """It logs in at the title screen, so whoever does later wants the account now."""
+    done = tell(bot, during(0, 1, see(Sign.TITLE)), during(1, 2, TAKEN))
+
+    assert done == {0: tap(Sign.TITLE), 1: Stop(LOGIN)}
+
+
+def test_a_message_still_there_after_a_restart_is_no_other_login() -> None:
+    """The restart may have failed. It is tried again, but like any other, not at every look."""
+    bot = Bot(lambda _: None, resume_after=180)
+
+    done = tell(bot, during(0, 1, TURN_ZERO), during(1, 2, TAKEN), during(182, 242, TAKEN))
+
+    restarts = {now: action for now, action in done.items() if isinstance(action, Restart)}
+    assert restarts == {1: Restart(LOGIN, 180), 182: Restart(LOGIN)}
+
+
+@pytest.mark.parametrize(
+    ("resume_after", "expected"), [(None, Stop(LOGIN)), (180, Restart(LOGIN, 180))]
+)
+def test_a_login_from_before_the_first_match_is_an_old_one(
+    resume_after: float | None, expected: Action
+) -> None:
+    """Whoever starts the bot wants the account here now. The next login is a new one."""
+    bot = Bot(lambda _: None, resume_after=resume_after)
+
+    done = tell(
+        bot,
+        during(0, 1, EVENT),
+        during(1, 2, TAKEN),
+        during(2, 120, NOTHING),  # the game starts, which may take that long
+        during(120, 121, see(Sign.TITLE)),
+        during(121, 122, TAKEN),
+    )
+
+    assert done == {
+        0: tap(Sign.START),
+        1: Restart(LOGIN),
+        120: tap(Sign.TITLE),
+        121: expected,
+    }
 
 
 def test_a_screen_it_does_not_know_restarts_the_game(bot: Bot) -> None:

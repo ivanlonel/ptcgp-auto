@@ -47,7 +47,11 @@ def open_page(bot: Solo) -> None:
 
 
 def play(
-    game: SoloGame, losses: float = inf, limit: int = 40_000, deck: int | None = None
+    game: SoloGame,
+    losses: float = inf,
+    limit: int = 40_000,
+    deck: int | None = None,
+    resume_after: float | None = None,
 ) -> list[str]:
     """
     Let the bot play the game until it stops.
@@ -56,14 +60,20 @@ def play(
     :param losses: After how many losses in a row it stops.
     :param limit: How long it may take, in seconds.
     :param deck: The number of the deck it is to play with, if not of its own choice.
+    :param resume_after: How long it leaves the account to another device, if it comes back.
     :return: What it told, with each battle by its result.
     """
     told: list[str] = []
     series = RANDOM if isinstance(game, RandomGame) else STEP_UP
-    bot = Solo(series, lambda battle: told.append(battle.result), told.append, losses, deck)
+
+    def report(battle: Battle) -> None:
+        told.append(battle.result)
+
+    bot = Solo(series, report, told.append, losses, deck, resume_after=resume_after)
     now = 0
     while (action := bot.step(now, game.look(now))) != Stop():
         assert now < limit, f"it never came to an end: {told}"
+        now += int(action.delay) if isinstance(action, Restart) else 0
         game.take(now, action)
         now += 1
     return told
@@ -275,6 +285,32 @@ def test_an_interrupted_battle_goes_on() -> None:
 
     assert play(game) == ["won", "won", "all battles are won"]
     assert len(game.played) == 2
+
+
+def test_another_device_that_logs_in_gets_the_account_after_the_battle() -> None:
+    """It is played to its end, but the message comes before the page with the result."""
+    told: list[str] = []
+    bot = Solo(STEP_UP, lambda battle: told.append(battle.result), told.append)
+    signs = [Sign.MENU, Sign.CONTINUE, Sign.TAKEN]
+
+    done = [bot.step(now, see(sign)) for now, sign in enumerate(signs)]
+
+    assert done == [None, Tap(AT[Sign.CONTINUE]), Stop("another device logged in")]
+    assert told == [Result.UNKNOWN]
+
+
+@pytest.mark.parametrize("game", [SoloGame(6, [True], losses=[2]), RandomGame(losses=[2])])
+def test_it_goes_on_after_another_device_has_logged_in(game: SoloGame) -> None:
+    """It plays the battle again whose result was lost, and counts each once."""
+    game.logins = {1, 5}
+
+    told = play(game, resume_after=180)
+
+    assert game.delays == [180, 180]
+    assert [told[0], told[4]] == ["unknown"] * 2
+    shown = ["won" if won else "lost" for won in game.shown]
+    assert [*told[1:4], *told[5:-1]] == shown
+    assert told[-1].startswith("all ")
 
 
 def test_a_battle_without_the_auto_battle_gets_it() -> None:

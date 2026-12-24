@@ -85,6 +85,12 @@ To play on several instances at once, run the command in a terminal for each.
 The window may stay behind others, or minimised, but leave the game in it to the bot. Ctrl+C stops
 the bot, not the match or the battle: one that is going on is yours to finish.
 
+You can open the game on your phone meanwhile. The bot finishes its match or battle, and then closes
+BlueStacks and stops, so that it doesn't take the account back from you. For a login that is soon
+over, such as an update of Pokémon Zone, add `--resume-after 3` to any command: the bot then waits 3
+minutes, takes the account back and goes on. If another login shows within 10 minutes of that, it
+stops after all.
+
 The bot claims no rewards and opens no packs. That stays with you.
 
 ## What it tells you
@@ -102,11 +108,15 @@ The bot claims no rewards and opens no packs. That stays with you.
   bench. They won't give up, so the bot doesn't wait for them.
 - *lost without surrendering* means that the match ended some other way: you surrendered it yourself,
   for example.
-- *unknown* means that the game closed before it showed the result. The match counts for
-  `--matches`, not for `--wins`.
+- *unknown* means that the game closed, or another device logged in, before it showed the result. The
+  match counts for `--matches`, not for `--wins`.
 - *restarting* follows what went wrong: the game crashed, hung, or showed something the bot doesn't
   know. The bot goes on by itself, and waits longer before each new try, up to 10 minutes. If the
   game can't be started, the next line says why.
+- *another device logged in* means that the account was opened somewhere else, such as on your phone.
+  The rest of the line says whether the bot goes on or closes BlueStacks. If the game was already
+  open when you started the bot, the login may be older than that. So until the bot has logged in or
+  played itself, it takes the account back at once.
 
 ## What it keeps
 

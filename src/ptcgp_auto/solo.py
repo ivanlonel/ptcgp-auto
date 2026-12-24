@@ -301,6 +301,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         tell: Callable[[str], None],
         losses: float = inf,
         deck: int | None = None,
+        *,
+        resume_after: float | None = None,
     ) -> None:
         """
         Get ready for the first battle.
@@ -310,6 +312,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param tell: What to do with the reason for stopping.
         :param losses: After how many losses in a row to stop.
         :param deck: The number of the deck to play with, if the user wants a certain one.
+        :param resume_after: How long to leave the account to another device that logs in, in
+            seconds, if the bot is to come back at all.
         """
         self._series: Final = series
         self._order: Final = (*ORDER, series.title, series.button, *MENUS)
@@ -328,7 +332,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._result = Result.UNKNOWN
         self._choice = self._choose()
         self._list = _Scroll()
-        self._watch: Final = Watch(STUCK)
+        self._watch: Final = Watch(STUCK, resume_after)
         self._top: tuple[Sign | None, float] = None, 0
         self._ready = -inf
 
@@ -353,9 +357,9 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         """
         if isinstance(seen, Seen):
             self._note(now, seen)
-        if restart := self._watch.check(now, seen):
+        if order := self._watch.check(now, seen):
             self._watch.patience = STUCK
-            return restart
+            return order
         if not isinstance(seen, Seen):
             self._top = None, now
             return None
@@ -382,7 +386,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen.
         """
         signs = seen.signs.keys()
-        if signs & {Sign.STEPS, Sign.RANDOMS, Sign.FIGHT}:
+        if signs & {Sign.STEPS, Sign.RANDOMS, Sign.FIGHT, Sign.TAKEN}:
             self._finish()
         elif Sign.MENU in signs:
             self._watch.patience = BATTLE
