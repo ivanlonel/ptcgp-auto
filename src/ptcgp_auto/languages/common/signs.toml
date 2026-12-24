@@ -1,6 +1,9 @@
 # Icons that look the same in every language. Each table names a picture of this folder and says
 # where it is on a 900x1600 screen: its top left corner.
 
+[back] # the ↩ under the themed collections, among the missions
+at = [416, 1482]
+
 [battle_menu] # the cards of the bottom bar, while their tab is open
 at = [590, 1516]
 
@@ -21,8 +24,23 @@ at = [420, 1478]
 at = [694, 600]
 until = [812, 1480]
 
+[due] # the "!" on the corner of missions with a reward or with news, wherever a list has them
+at = [400, 240]
+until = [880, 1500]
+
+[gifts] # the gift box at the top of the home screen
+at = [780, 126]
+
 [menu] # the ☰ of a match
 at = [42, 1297]
+
+[more] # the red dot on the button that shows all expansions; the tap is on the button
+at = [834, 538]
+tap = [728, 575]
+
+[series] # the smaller red dot on the tab of a series of expansions, wherever the tabs are scrolled to
+at = [0, 1330]
+until = [900, 1373]
 
 [unfinished] # the flag beside a random level's counter; higher up, a shadow can hide the level's tick
 at = [377, 675]
