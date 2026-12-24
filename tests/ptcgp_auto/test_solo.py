@@ -322,7 +322,9 @@ def test_a_battle_without_the_auto_battle_gets_it() -> None:
     assert play(game) == ["won", "all battles are won"]
 
 
-@pytest.mark.parametrize("sign", [Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.RETRY, Sign.OK])
+@pytest.mark.parametrize(
+    "sign", [Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.FORFEIT, Sign.RETRY, Sign.OK]
+)
 def test_a_button_in_the_way_is_tapped(bot: Solo, sign: Sign) -> None:
     """Whatever covers the way to the next battle goes away."""
     assert bot.step(0, see(sign)) == Tap(AT[sign])
