@@ -163,6 +163,7 @@ known_first_party = [ "ptcgp_auto" ]
 files.extend-exclude = [ "src/ptcgp_auto/languages/*/" ]  # they quote the game's own text
 default.extend-words.CPY = "CPY"  # ruff's flake8-copyright rules: CPY001
 default.extend-words.Valeu = "Valeu"  # the game's thanks, in Portuguese
+default.extend-words.itens = "itens"  # Portuguese for "items"
 
 [tool.mypy]
 # The application only runs on Windows, but CI checks it on Linux.

@@ -43,7 +43,7 @@ REACTION: Final = 2
 LEAVING: Final = 10
 """How long the game takes to leave a match or its result, in seconds. Its buttons still show."""
 NO: Final = (255, 1065)
-"""Where the answer *No* is, under the question whether to go on with a solo battle."""
+"""Where the answer *No* is, under the question whether to go on with a battle."""
 THANKS: Final = 3
 """How often to try to thank the opponent."""
 PUNCTUAL: Final = 5
