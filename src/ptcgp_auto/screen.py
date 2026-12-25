@@ -144,7 +144,7 @@ class Sign(StrEnum):
     MISSION_GROUP = "mission_group"
     """The page of a group of missions, by its button to complete them, pale or not."""
     MISSION_LIST = "mission_list"
-    """The first heading in the list of missions. It shows once the list has loaded."""
+    """The bar of the first heading in the list of missions. It shows once the list has loaded."""
     MORE = "more"
     """The red dot on the button that shows all expansions: one that isn't open has a *!*."""
     NEXT = "next"

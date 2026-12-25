@@ -34,6 +34,10 @@ at = [780, 126]
 [menu] # the ☰ of a match
 at = [42, 1297]
 
+[mission_list] # the empty left end of the bar behind the list's first heading; the tap is on the ✕
+at = [38, 222]
+tap = [450, 1508]
+
 [more] # the red dot on the button that shows all expansions; the tap is on the button
 at = [834, 538]
 tap = [728, 575]

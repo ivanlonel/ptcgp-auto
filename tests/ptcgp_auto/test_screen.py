@@ -50,7 +50,8 @@ SIGNS: Final = {
     "missions_done": {Sign.MISSION_GROUP, Sign.CLOSE},
     "missions_list": {Sign.MISSION_LIST, Sign.CLOSE},
     "missions_list_collections": {Sign.MISSION_LIST, Sign.DUE, Sign.CLOSE},
-    "missions_list_due": {Sign.MISSION_LIST, Sign.DUE, Sign.CLOSE},
+    "missions_list_due": {Sign.MISSION_LIST, Sign.DUE, Sign.SERIES, Sign.CLOSE},
+    "missions_list_event": {Sign.MISSION_LIST, Sign.DUE, Sign.SERIES, Sign.CLOSE},
     "missions_list_loading": {Sign.DUE, Sign.CLOSE},
     "moves_left": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
     "moves_left_three": {Sign.END_ANYWAY, Sign.MENU, Sign.MANUAL},
@@ -169,6 +170,14 @@ def test_a_sign_a_little_off_its_place_is_tapped_where_it_is(dx: int, dy: int) -
 def test_a_text_with_two_places_is_found_a_little_off_both(name: str, dy: int) -> None:
     """It is 19 pixels lower under a card than on a result, and one sign stands for both."""
     assert Sign.CONTINUE in READER.read(np.roll(screen(name), dy, axis=0)).signs
+
+
+def test_every_section_of_the_list_of_missions_shows_what_is_due() -> None:
+    """An event puts its own on top, which moves the others down."""
+    seen = READER.read(screen("missions_list_event"))
+
+    assert Sign.MISSION_LIST in seen.signs
+    assert seen.places[Sign.DUE] == ((422, 343), (422, 804))
 
 
 def test_a_sign_elsewhere_is_not_that_sign() -> None:
