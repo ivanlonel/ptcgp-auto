@@ -79,6 +79,13 @@ It takes up to 20, and starts only once each time the themed collections are ope
 """
 RECEIVED: Final = frozenset({Sign.ITEMS, Sign.CONTINUE})
 """What shows that something was received: a box with items, or a card, which has no box."""
+ELSEWHERE: Final[Mapping[Sign, Point]] = {
+    Sign.RESUME: NO,
+    Sign.RESUME_SOLO: NO,
+    Sign.BATTLE_TAB: HOME,
+    Sign.BATTLE_MENU: HOME,
+}
+"""Where to tap for a sign, when that isn't its own place."""
 DEEDS: Final[Mapping[Sign, tuple[AbstractSet[Sign], str]]] = {
     Sign.COMPLETE_ALL: (RECEIVED, "took the rewards of missions"),
     Sign.CLAIM_ALL: (RECEIVED, "took the gifts"),
@@ -180,12 +187,10 @@ class Collector:  # pylint: disable=too-many-instance-attributes  # one per thin
         :param seen: What is seen.
         :return: What to do, or ``None`` to wait.
         """
-        place = seen.signs[sign]
+        place = ELSEWHERE.get(sign, seen.signs[sign])
         match sign:
             case Sign.RETRY | Sign.OK if not self._watch.errors.take(now):
                 return None
-            case Sign.RESUME | Sign.RESUME_SOLO:
-                place = NO
             case Sign.ITEMS:
                 place = MIDDLE, BOX - place[1]
             case Sign.REGISTER:
@@ -205,8 +210,6 @@ class Collector:  # pylint: disable=too-many-instance-attributes  # one per thin
                 left = ", except what the list of missions still marks" if self._marked else ""
                 self._tell(f"nothing is left to collect{left}")
                 return Stop()
-            case Sign.BATTLE_TAB | Sign.BATTLE_MENU:
-                place = HOME
             case _:
                 pass
         return Tap(place)
