@@ -184,7 +184,7 @@ shown anything new.
 | The list of missions                                | Opens what has a *!*. Without one, it goes home                                                           |
 | *Coleções Temáticas*, with a red dot on *Veja mais* | Opens the list of all expansions, there the series with a red dot, and scrolls down to the one with a *!* |
 | *Resgatar Tudo*, lit                                | Taps it, which claims all gifts                                                                           |
-| *Itens obtidos*                                     | Taps *OK*                                                                                                 |
+| A box, such as *Itens obtidos*                      | Taps *OK*                                                                                                 |
 | A card it received                                  | Taps on. One that is new it swipes up, which registers it                                                 |
 | *Valeu!*                                            | Taps it. The game asks once for all friends who sent a card                                               |
 | *Não há itens para resgatar.*                       | Goes home after 5 seconds: that question may still come                                                   |
@@ -207,7 +207,8 @@ the next time. At about 1.5 seconds, that only makes a search among the expansio
 
 **Temporary missions.** An event adds a group of missions for some days, and can add a section for it
 on top of the list. So the bot goes by nothing that an event changes. It knows the list by the bar
-behind its first heading, whatever that says, and a group by its button.
+behind its first heading, whatever that says, a group by its button, and a box by its ribbon, as the
+title can be another one: *Missão completada!*, when a mission itself gives something.
 
 **Slow computers.** After each tap the bot ignores its next look, which can still show the page from
 before. The next page often has another button in the same place, such as the ✕ under the question
@@ -314,7 +315,7 @@ With missions and gifts, the bot taps some places that it knows only from their 
 the missions on the home screen, the house in the bottom bar, the « and the ✕ below the missions and
 the gifts, and, in the list of expansions, the tab of the next series. What has a *!* it taps a
 little inside the corner that the mark is on. A box with items grows with them, from the middle of
-the screen, so the height of its title says where its *OK* is. A button that is out of use is pale,
+the screen, so the height of its ribbon says where its *OK* is. A button that is out of use is pale,
 and the bot tells it by its contrast.
 
 A deck's number is white on any colour, so it is read by its digits' shapes alone, in two sizes: among

@@ -31,6 +31,10 @@ until = [880, 1500]
 [gifts] # the gift box at the top of the home screen
 at = [780, 126]
 
+[items] # the left tail of the ribbon above a box; the more the game lists in it, the higher it is
+at = [28, 150]
+until = [120, 700]
+
 [menu] # the ☰ of a match
 at = [42, 1297]
 
