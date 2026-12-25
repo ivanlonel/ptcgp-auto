@@ -72,10 +72,6 @@ at = [736, 272]
 at = [590, 1236]
 tap = [100, 1508]
 
-[mission_list] # "Tempo limitado", above the first groups of the list; the tap is on the ✕
-at = [340, 242]
-tap = [450, 1508]
-
 [next] # "Próximo", on a result's last page, and higher up once a new card is registered
 at = [361, 1402]
 until = [539, 1546]

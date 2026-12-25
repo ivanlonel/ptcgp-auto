@@ -205,6 +205,10 @@ A mark hops every 3 seconds, and isn't found for a moment then. So the bot goes 
 On a computer that takes about 3 seconds for each, both can miss it, and a reward may be left until
 the next time. At about 1.5 seconds, that only makes a search among the expansions longer.
 
+**Temporary missions.** An event adds a group of missions for some days, and can add a section for it
+on top of the list. So the bot goes by nothing that an event changes. It knows the list by the bar
+behind its first heading, whatever that says, and a group by its button.
+
 **Slow computers.** After each tap the bot ignores its next look, which can still show the page from
 before. The next page often has another button in the same place, such as the ✕ under the question
 whether to send *Valeu!*, where a card had *Toque para continuar*.
