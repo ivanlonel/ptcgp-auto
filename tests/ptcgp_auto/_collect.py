@@ -117,6 +117,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         """The group of missions that the next card completes, or whoever else plays, if any."""
         self.hidden: AbstractSet[str] = frozenset()
         """The groups that are too far down the list to be seen."""
+        self.strange: AbstractSet[str] = frozenset()
+        """The groups whose page shows nothing the bot knows but its ✕."""
         self.mute: AbstractSet[int] = frozenset()
         """When a tap is lost."""
         self.blind: AbstractSet[int] = frozenset()
@@ -157,6 +159,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         signs = [*PAGES[self.page]]
         if now < self.loaded:
             return see(Sign.BACK if self.page == "collections" else Sign.CLOSE)
+        if self.page == "group" and self.group in self.strange:
+            return see(Sign.CLOSE)
         if self.page in {"group", "collections"}:
             self.looked.add(self.group)
             signs += [Sign.COMPLETE_ALL] * (self.missions.get(self.group, 0) > 0)

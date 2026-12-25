@@ -32,8 +32,8 @@ MIDDLE: Final = 450
 REGISTER: Final = Drag((450, 1100), (450, 300))
 """What takes a new card up."""
 TRIES: Final = 5
-"""How often to open what has the same mark, if it has nothing to take: each time, the mark can
-have meant other news, or a tap got lost."""
+"""How often to open what has the same mark, or a page of missions that the bot doesn't know, if it
+has nothing to take: each time, the mark can have meant other news, or a tap got lost."""
 
 ORDER: Final = (
     *URGENT,
@@ -203,6 +203,9 @@ class Collector:  # pylint: disable=too-many-instance-attributes  # one per thin
                 return self._search(seen)
             case Sign.NO_GIFTS:
                 self._gifts = True
+            case Sign.CLOSE if self._fresh and not self._count(now, place):
+                # The game opens these missions each time, and nothing the bot knows is there.
+                self._missions = self._marked = True
             case Sign.GIFTS if not self._missions:
                 self._fresh = True
                 place = MISSIONS

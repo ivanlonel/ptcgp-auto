@@ -210,6 +210,11 @@ on top of the list. So the bot goes by nothing that an event changes. It knows t
 behind its first heading, whatever that says, a group by its button, and a box by its ribbon, as the
 title can be another one: *Missão completada!*, when a mission itself gives something.
 
+If the game still opens a page of missions that the bot doesn't know, the bot leaves it after 10
+seconds, and opens the missions again. After 5 times it goes on with the gifts, and says in the end
+that something is left. Until somebody has seen to those missions, the game keeps opening them first,
+so the bot can't reach what is due further down the list.
+
 **Slow computers.** After each tap the bot ignores its next look, which can still show the page from
 before. The next page often has another button in the same place, such as the ✕ under the question
 whether to send *Valeu!*, where a card had *Toque para continuar*.
