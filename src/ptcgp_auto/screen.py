@@ -134,7 +134,7 @@ class Sign(StrEnum):
     GIFTS = "gifts"
     """The gift box at the top of the home screen, and of no other."""
     ITEMS = "items"
-    """The title of a box with what was received."""
+    """The left tail of the ribbon above a box with what was received, whatever its title says."""
     LOST = "lost"
     """The title of a defeat."""
     MANUAL = "manual"

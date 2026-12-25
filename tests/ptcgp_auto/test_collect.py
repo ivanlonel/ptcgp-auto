@@ -295,10 +295,10 @@ def test_a_button_gets_time_to_react(bot: Collector) -> None:
     assert done == [0, 2, 4]
 
 
-@pytest.mark.parametrize(("title", "button"), [(549, 1029), (440, 1138), (223, 1355)])
-def test_a_box_is_closed_wherever_its_button_is(bot: Collector, title: int, button: int) -> None:
-    """The more it lists, the higher its title is and the lower its *OK*."""
-    assert bot.step(0, Seen({Sign.ITEMS: (451, title)})) == Tap((451, button))
+@pytest.mark.parametrize(("ribbon", "button"), [(596, 1030), (487, 1139), (270, 1356)])
+def test_a_box_is_closed_wherever_its_button_is(bot: Collector, ribbon: int, button: int) -> None:
+    """The more it lists, the higher its ribbon is and the lower its *OK*."""
+    assert bot.step(0, Seen({Sign.ITEMS: (74, ribbon)})) == Tap((450, button))
 
 
 def test_a_month_of_gifts_is_no_reason_to_restart() -> None:

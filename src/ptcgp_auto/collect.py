@@ -25,8 +25,10 @@ NEXT_SERIES: Final = (775, 1367)
 """Where the list of expansions has the tab of a series that is further on."""
 LOWEST: Final = 1270
 """How far down a marked expansion can be in the list, or the tabs hide where to tap for it."""
-BOX: Final = 1578
-"""How far down the title of a box and its *OK* are together: it grows from the middle."""
+BOX: Final = 1626
+"""How far down the ribbon of a box and its *OK* are together: it grows from the middle."""
+MIDDLE: Final = 450
+"""How far from the left that *OK* is, while the ribbon is known by its left tail."""
 REGISTER: Final = Drag((450, 1100), (450, 300))
 """What takes a new card up."""
 TRIES: Final = 5
@@ -185,7 +187,7 @@ class Collector:  # pylint: disable=too-many-instance-attributes  # one per thin
             case Sign.RESUME | Sign.RESUME_SOLO:
                 place = NO
             case Sign.ITEMS:
-                place = place[0], BOX - place[1]
+                place = MIDDLE, BOX - place[1]
             case Sign.REGISTER:
                 return REGISTER
             case Sign.MISSION_LIST:

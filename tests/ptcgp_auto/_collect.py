@@ -109,8 +109,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         """What was looked at. If it had nothing to take, its mark is gone the next time."""
         self.hop = 0
         """When a mark hops, of every three seconds: it isn't seen then."""
-        self.title_at = 549
-        """How far down the box with the received items has its title."""
+        self.ribbon_at = 596
+        """How far down the box with the received items has its ribbon."""
         self.loading = 3
         """How long the pages of the missions and gifts take to load, in seconds."""
         self.completes = ""
@@ -153,7 +153,7 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         if now < self.shows:
             return Seen({})
         if self.page == "box":
-            return Seen({Sign.ITEMS: (451, self.title_at)})
+            return Seen({Sign.ITEMS: (74, self.ribbon_at)})
         signs = [*PAGES[self.page]]
         if now < self.loaded:
             return see(Sign.BACK if self.page == "collections" else Sign.CLOSE)
@@ -338,7 +338,7 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
                 self.go(now, "collections", 1)
             case "box":
                 assert 280 < x < 620, "the button isn't there"
-                assert abs(y - (1578 - self.title_at)) < 30, "the button isn't there"
+                assert abs(y - (1626 - self.ribbon_at)) < 30, "the button isn't there"
                 self.follow(now, 1)
             case "friends' tab" | "event":
                 assert point == (113, 1543), "that isn't the way home"

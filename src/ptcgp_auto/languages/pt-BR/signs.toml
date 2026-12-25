@@ -58,10 +58,6 @@ at = [374, 1344]
 at = [116, 650]
 tap = [450, 1065]
 
-[items] # "Itens obtidos", above a box; the more the game lists in it, the higher it is
-at = [280, 150]
-until = [622, 620]
-
 [lost] # "Derrota..."
 at = [236, 322]
 
