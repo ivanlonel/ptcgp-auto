@@ -264,6 +264,18 @@ def test_a_mark_that_stays_is_no_reason_to_go_on(marked: Mapping[str, int]) -> N
     assert not game.delays
 
 
+def test_missions_on_a_page_it_does_not_know_are_no_reason_to_go_on() -> None:
+    """An event may bring one, and the game opens it each time. The gifts don't have to wait."""
+    game = CollectGame({"daily": 1, "event": 1}, ["items"])
+    game.strange = {"event"}
+
+    told = play(game, limit=600)
+
+    assert game.done == ["daily", "gifts"]
+    assert told[-1] == f"{END}, except what the list of missions still marks"
+    assert not game.delays
+
+
 def test_what_is_marked_is_tried_again_once_there_is_something_new() -> None:
     """The mark was there before the card came, for something the bot couldn't find."""
     game = CollectGame({"B3": 1}, ["card"])

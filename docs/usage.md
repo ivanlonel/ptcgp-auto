@@ -136,7 +136,8 @@ The bot opens no packs, and claims rewards and gifts only with `ptcgp-auto colle
   open when you started the bot, the login may be older than that. So until the bot has logged in,
   played or collected something itself, it takes the account back at once.
 - *nothing is left to collect, except what the list of missions still marks* means that the list has
-  a *!* where the bot found nothing to take. Have a look there yourself.
+  a *!* where the bot found nothing to take, or that the game kept opening missions on a page the bot
+  doesn't know, which an event could bring. Have a look there yourself.
 
 ## What it keeps
 
