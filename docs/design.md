@@ -185,11 +185,18 @@ shown anything new.
 | *Coleções Temáticas*, with a red dot on *Veja mais* | Opens the list of all expansions, there the series with a red dot, and scrolls down to the one with a *!* |
 | *Resgatar Tudo*, lit                                | Taps it, which claims all gifts                                                                           |
 | A box, such as *Itens obtidos*                      | Taps *OK*                                                                                                 |
+| *Siga a linha para abrir*, on a pack                | Swipes along the line, which opens the pack                                                               |
+| A card from that pack, with ▷▷ beside it            | Taps the card, until all were shown                                                                       |
 | A card it received                                  | Taps on. One that is new it swipes up, which registers it                                                 |
 | *Valeu!*                                            | Taps it. The game asks once for all friends who sent a card                                               |
 | *Não há itens para resgatar.*                       | Goes home after 5 seconds: that question may still come                                                   |
 
 Whatever goes wrong is handled as in online matches.
+
+**Packs.** A mission can give a pack, which then is among the gifts. *Resgatar Tudo* opens it at once,
+and the game goes on only after somebody has followed the line and seen every card. So the bot does
+that, for these packs only. It taps the card itself, because a tap beside it hides everything else,
+the ▷▷ too.
 
 **The marks.** When the missions are opened from the home screen, the game shows the first group that
 has something to collect, and otherwise the list. So the bot goes by the *!* only in a list that came
@@ -239,7 +246,7 @@ Restarting gets past almost anything, but it takes a minute, so other things get
 - A game that was just started gets 3 minutes to show something the bot knows, not 60 seconds.
 - The 6 minutes without progress come on top of the wait. Progress is each step of a match: its
   start, turn zero, the battle, the turn it waits in and the result. With missions and gifts, it is
-  each thing the bot takes, registers or sends thanks for, and each mark it opens.
+  each thing the bot takes, registers or sends thanks for, and each pack or mark it opens.
 - A solo battle has no steps the bot can tell apart, and may last 50 turns, so it gets 30 minutes.
 - The first restart comes at once. The next one comes a minute later at the earliest, then 2, 4 and
   so on. A match that gets further shows that all is well again, and the waits start over. So does
@@ -360,8 +367,8 @@ shorter ways do harm: shutting Android down makes BlueStacks report a crash, and
 
 ## What it leaves alone
 
-It plays no card itself after an online match's first Basic Pokémon, opens no pack, spends nothing and
-sends no friend request. Only `collect` claims rewards and gifts.
+It plays no card itself after an online match's first Basic Pokémon, spends nothing and sends no friend
+request. Only `collect` claims rewards and gifts, and it opens no pack but those among them.
 
 ## What it writes
 
