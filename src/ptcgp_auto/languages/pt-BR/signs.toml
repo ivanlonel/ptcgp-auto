@@ -110,6 +110,11 @@ tap = [645, 1065]
 [retry] # "Tentar novamente", under a communication error
 at = [292, 1094]
 
+[saved] # "O jogo fechou", which begins two messages of different lengths; the tap is on "OK"
+at = [60, 580]
+until = [500, 700]
+tap = [450, 1065]
+
 [searching] # "Buscando oponente..."
 at = [232, 440]
 
