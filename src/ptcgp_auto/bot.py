@@ -82,6 +82,7 @@ ORDER: Final = (
     Sign.RESUME,
     Sign.RESUME_SOLO,
     Sign.FORFEIT,
+    Sign.SAVED,
     Sign.RETRY,
     Sign.OK,
     Sign.OFFLINE,

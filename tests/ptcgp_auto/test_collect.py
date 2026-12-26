@@ -333,7 +333,7 @@ def test_an_interrupted_battle_is_given_up(bot: Collector, sign: Sign) -> None:
     "sign",
     [
         *[Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.FORFEIT, Sign.RETRY, Sign.OK],
-        *[Sign.THANKS, Sign.TITLE],
+        *[Sign.THANKS, Sign.TITLE, Sign.SAVED],
     ],
 )
 def test_a_button_in_the_way_is_tapped(bot: Collector, sign: Sign) -> None:

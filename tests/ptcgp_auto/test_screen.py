@@ -67,6 +67,8 @@ SIGNS: Final = {
     "ready_dark_sleeve": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
     "register": {Sign.REGISTER},
     "registered": {Sign.NEXT},
+    "saved_cards": {Sign.SAVED},
+    "saved_items": {Sign.SAVED},
     "searching": {Sign.SEARCHING},
     "solo_menu": {Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU},
     "splash": {Sign.CONTINUE},
@@ -130,6 +132,8 @@ def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
         ("card", Sign.CONTINUE, (450, 1517)),
         ("registered", Sign.NEXT, (450, 1438)),
         ("collections_more", Sign.MORE, (728, 575)),
+        ("saved_cards", Sign.SAVED, (450, 1065)),
+        ("saved_items", Sign.SAVED, (450, 1065)),
     ],
     ids=[
         "a button",
@@ -145,6 +149,8 @@ def test_a_screen_shows_its_signs_and_no_other(language: str) -> None:
         "a card",
         "a card that is new",
         "all expansions with themed collections",
+        "a message about cards",
+        "a message about items, which is a little higher",
     ],
 )
 def test_a_tap_goes_where_it_works(name: str, sign: Sign, point: tuple[int, int]) -> None:

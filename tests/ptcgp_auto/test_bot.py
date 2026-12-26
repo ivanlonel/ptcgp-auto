@@ -100,6 +100,7 @@ def bot_fixture(played: list[Match]) -> Bot:
         Sign.START,
         Sign.RESUME,
         Sign.FORFEIT,
+        Sign.SAVED,
         Sign.RETRY,
         Sign.OK,
         Sign.BATTLE,

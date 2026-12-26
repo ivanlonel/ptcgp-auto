@@ -171,6 +171,8 @@ class Sign(StrEnum):
     """The same question about a solo battle."""
     RETRY = "retry"
     """The button under a communication error."""
+    SAVED = "saved"
+    """The message that nothing was lost when the game closed: neither a pack's cards nor items."""
     SEARCHING = "searching"
     """The notice that the game is looking for an opponent."""
     SECOND = "second"
@@ -315,7 +317,11 @@ class Seen:
     or notices cover it.
     """
     places: Mapping[Sign, tuple[Point, ...]] = field(default_factory=dict)
-    """Each place of the signs that scroll, in reading order. ``signs`` has the first."""
+    """
+    Each place of the signs that scroll, in reading order.
+
+    ``signs`` has the first, unless the sign is answered somewhere else.
+    """
     scene: bytes = field(default=b"", compare=False)
     """A very small picture of what is there."""
     decks: Mapping[int, Point] = field(default_factory=dict)
@@ -379,7 +385,9 @@ class Reader:
             if not (_is_full(screen, flag) and any(abs(flag[1] - y) < ROW for _, y in ticks))
         )
         places = {sign: points for sign, points in places.items() if points}
-        signs |= {sign: points[0] for sign, points in places.items()}
+        signs |= {
+            sign: self.pictures[sign].place.tap or points[0] for sign, points in places.items()
+        }
         numbers = {}
         if Sign.DECKS in signs:
             numbers = self._read_numbers(screen, np.s_[318:1320, 40:640], 88)

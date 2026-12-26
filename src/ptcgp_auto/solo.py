@@ -48,6 +48,7 @@ URGENT: Final = (
     Sign.RESUME,
     Sign.RESUME_SOLO,
     Sign.FORFEIT,
+    Sign.SAVED,
     Sign.OFFLINE,
 )
 """What covers everything else, on any page, in the order in which to answer it."""

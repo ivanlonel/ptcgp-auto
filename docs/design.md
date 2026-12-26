@@ -226,6 +226,12 @@ battle it was, and count it. An online match they go on with too, but without pl
 `event` goes on with an online match, and gives up a solo battle. `collect` gives up either, as it
 plays none.
 
+If the game closed while it showed a pack or items it had just given, it says at the next start that
+nothing was lost: *O jogo fechou enquanto você abria um pacote, mas as cartas foram recebidas com
+sucesso*, for example. It can do so twice, for the cards and for the items, and does it again at every
+start until somebody taps *OK*. So all commands do. What would have come after the pack is lost,
+such as the question whether to send *Valeu!*
+
 ## When it restarts the game
 
 Restarting gets past almost anything, but it takes a minute, so other things get their time first:
