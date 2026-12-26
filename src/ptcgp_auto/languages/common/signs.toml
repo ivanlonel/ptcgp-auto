@@ -46,6 +46,10 @@ tap = [450, 1508]
 at = [834, 538]
 tap = [728, 575]
 
+[reveal] # the ▷▷ beside a card from a pack; the tap is on the card, as one beside it only hides the ▷▷
+at = [766, 1476]
+tap = [450, 800] # on the next page this is between two rows of cards
+
 [series] # the smaller red dot on the tab of a series of expansions, wherever the tabs are scrolled to
 at = [0, 1330]
 until = [900, 1373]

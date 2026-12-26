@@ -31,6 +31,8 @@ MIDDLE: Final = 450
 """How far from the left that *OK* is, while the ribbon is known by its left tail."""
 REGISTER: Final = Drag((450, 1100), (450, 300))
 """What takes a new card up."""
+OPEN: Final = Drag((90, 926), (810, 926), 0.5)
+"""What follows the line on a pack, and a little further on both sides."""
 TRIES: Final = 5
 """How often to open what has the same mark, or a page of missions that the bot doesn't know, if it
 has nothing to take: each time, the mark can have meant other news, or a tap got lost."""
@@ -40,6 +42,8 @@ ORDER: Final = (
     Sign.ITEMS,
     Sign.CONTINUE,
     Sign.EMBLEM,
+    Sign.PACK,
+    Sign.REVEAL,
     Sign.REGISTER,
     Sign.NEXT,
     Sign.THANKS,
@@ -89,6 +93,7 @@ ELSEWHERE: Final[Mapping[Sign, Point]] = {
 DEEDS: Final[Mapping[Sign, tuple[AbstractSet[Sign], str]]] = {
     Sign.COMPLETE_ALL: (RECEIVED, "took the rewards of missions"),
     Sign.CLAIM_ALL: (RECEIVED, "took the gifts"),
+    Sign.PACK: (frozenset({Sign.REVEAL}), "opened a pack"),
     Sign.REGISTER: (frozenset({Sign.NEXT}), "registered a new card"),
     Sign.THANKS: (frozenset({Sign.CLOSE}), "sent thanks"),
 }
@@ -193,6 +198,8 @@ class Collector:  # pylint: disable=too-many-instance-attributes  # one per thin
                 return None
             case Sign.ITEMS:
                 place = MIDDLE, BOX - place[1]
+            case Sign.PACK:
+                return OPEN
             case Sign.REGISTER:
                 return REGISTER
             case Sign.MISSION_LIST:

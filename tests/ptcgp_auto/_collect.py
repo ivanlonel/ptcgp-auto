@@ -6,7 +6,7 @@ import pytest
 
 from ptcgp_auto.bot import Drag, Restart, Tap, Trouble
 from ptcgp_auto.screen import Seen, Sign
-from tests.ptcgp_auto._game import see, touched
+from tests.ptcgp_auto._game import AT, see, touched
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -36,6 +36,11 @@ PAGES: Final = {
     "all cards": [Sign.BATTLE_TAB],
     "new card": [Sign.REGISTER],
     "dex": [Sign.NEXT],
+    "pack": [Sign.PACK],
+    "pack card": [Sign.REVEAL],
+    "last card gone": [Sign.REVEAL],
+    "pack cards": [Sign.NEXT],
+    "saved": [Sign.SAVED],
     "friends": [Sign.THANKS, Sign.CLOSE],
     "thanked": [Sign.CLOSE],
     "logged out": [Sign.TAKEN],
@@ -52,8 +57,16 @@ LEADS: Final = {
     ("gifts", Sign.CLOSE): "home",
 }
 """Where a tap leads that takes nothing."""
-PASSING: Final = {"group just taken": 2, "gifts just taken": 2, "no gifts yet": 1, "all cards": 2}
+PASSING: Final = {
+    "group just taken": 2,
+    "gifts just taken": 2,
+    "no gifts yet": 1,
+    "all cards": 2,
+    "last card gone": 1,
+}
 """The pages that go by themselves, and after how many seconds."""
+OPENING: Final = ("pack", *["pack card"] * 5, "last card gone", "pack cards")
+"""What the game shows of each pack, from the line to follow to all its cards at once."""
 PALE: Final = (Sign.COMPLETE_ALL, Sign.CLAIM_ALL)
 """What isn't seen yet while its page fades in, as it could be a button that is out of use."""
 GROUPS: Final = {"daily": (422, 343), "event": (850, 343)}
@@ -85,7 +98,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
             expansion, such as "B7": once if only the rewards are left to take, twice if they
             aren't completed yet, -1 if the mark is only there until somebody looks, and -2 if it
             stays without reason.
-        :param gifts: What was sent: "items", a "card" or a "new card". Friends send the cards.
+        :param gifts: What was sent: "items", a "pack", a "card" or a "new card". Friends send the
+            cards.
         :param page: What it shows first.
         :param closes: When the game closes by itself.
         """
@@ -119,6 +133,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         """The groups that are too far down the list to be seen."""
         self.strange: AbstractSet[str] = frozenset()
         """The groups whose page shows nothing the bot knows but its ✕."""
+        self.saved = 2 * (page == "saved")
+        """How many boxes tell, after the start, of what came before the game closed."""
         self.mute: AbstractSet[int] = frozenset()
         """When a tap is lost."""
         self.blind: AbstractSet[int] = frozenset()
@@ -138,7 +154,7 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         :return: What it sees.
         """
         if now in self.closes:
-            self.page, self.queue = "closed", []
+            self.close("closed")
         if self.page == "closed":
             return Trouble.GAME_CLOSED
         return Seen({}) if now in self.blind else self.show(now)
@@ -243,7 +259,8 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         match action:
             case Restart(delay=delay):
                 self.delays.append(delay)
-                self.page, self.shows, self.queue = "title", now + 40, []
+                self.close("title")
+                self.shows = now + 40
             case _ if self.page == "closed" or now in self.mute:
                 pass
             case Drag((_, start), (_, end), seconds) if self.page == "expansions":
@@ -251,11 +268,19 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
                 series, size = [*SERIES.items()][self.series]
                 down = min(self.scrolled[series] + start - end + 180, max(0, size * CARD - 1060))
                 self.scrolled[series], self.high, self.still = down * self.high, True, now + 1
+            case Drag((left, start), (right, end)) if self.page == "pack":
+                assert left < 115, "the line begins further left"
+                assert right > 785, "the line goes on"
+                assert {start, end} <= {*range(916, 937)}, "the line isn't there"
+                self.done.append("opened")
+                self.follow(now, 2)
             case Drag((_, start), (_, end)):
                 assert self.page == "new card", "nothing is to be dragged here"
                 assert start - end > 500, "that doesn't take the card up"
                 self.done.append("registered")
                 self.follow(now, 8)
+            case Tap(point) if point == AT[Sign.REVEAL] and self.page in OPENING[-2:]:
+                pass  # the last card is gone, and nothing is there
             case Tap(point):
                 if sign := touched(point, self.show(now)):
                     self.tap(now, sign)
@@ -272,8 +297,9 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         :param sign: The sign.
         """
         match self.page, sign:
-            case "title", _:
-                self.go(now, "home", 5)
+            case "title" | "saved", _:
+                self.saved -= self.page == "saved"
+                self.go(now, "saved" if self.saved else "home", 5)
                 self.deaf = now + 15
             case "home", _ if now < self.deaf:
                 pass
@@ -292,7 +318,7 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
             case "friends", Sign.THANKS:
                 self.done.append("thanked")
                 self.go(now, "thanked", 1)
-            case "card" | "dex" | "thanked", _:
+            case "card" | "dex" | "thanked" | "pack card" | "pack cards", _:
                 self.follow(now, 2)
             case page, _ if (page, sign) in LEADS:
                 self.go(now, LEADS[page, sign], 1)
@@ -370,10 +396,12 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
 
         :param now: The time.
         """
-        cards = [gift for gift in self.gifts if gift != "items"]
+        packs = self.gifts.count("pack")
+        cards = [gift for gift in self.gifts if gift not in {"items", "pack"}]
         new = cards.count("new card")
         self.queue = [
-            *["box"] * ("items" in self.gifts),
+            *["box"] * bool({"items", "pack"} & {*self.gifts}),
+            *OPENING * packs,
             *["card"] * len(cards),
             *["all cards"] * bool(cards),
             *["new card", "dex"] * new,
@@ -388,6 +416,15 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
         if cards:
             self.play_on()
         self.follow(now, 2)
+
+    def close(self, page: str) -> None:
+        """
+        Close the game. If a pack was open, it has given its cards, and says so at the next start.
+
+        :param page: What shows instead.
+        """
+        self.saved = 2 if self.page in OPENING else self.saved
+        self.page, self.queue = page, []
 
     def play_on(self) -> None:
         """Complete what was to be completed by something else than the bot, if anything was."""

@@ -85,9 +85,9 @@ ptcgp-auto collect
 ```
 
 It completes all missions that are ready and takes their rewards, those of the themed collections
-too. Then it claims all gifts, registers the cards that are new to you, and sends a *Valeu!* to the
-friends who shared one. It ends by itself once nothing is left. If a match or a battle was
-interrupted, it gives that up, so finish yours first.
+too. Then it claims all gifts, opens the packs among them, registers the cards that are new to you,
+and sends a *Valeu!* to the friends who shared one. It ends by itself once nothing is left. If a match
+or a battle was interrupted, it gives that up, so finish yours first.
 
 | Command                        | What it does                                                |
 | ------------------------------ | ----------------------------------------------------------- |
@@ -107,7 +107,8 @@ over, such as an update of Pokémon Zone, add `--resume-after 3` to any command:
 minutes, takes the account back and goes on. If another login shows within 10 minutes of that, it
 stops after all.
 
-The bot opens no packs, and claims rewards and gifts only with `ptcgp-auto collect`.
+The bot claims rewards and gifts only with `ptcgp-auto collect`, and opens no packs but those among the
+gifts.
 
 ## What it tells you
 

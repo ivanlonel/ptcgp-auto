@@ -83,6 +83,7 @@ def test_it_collects_the_missions_first_and_then_the_gifts() -> None:
         *["title", "news", "home", "friends' tab", "event", "list", "group", "collections"],
         "expansions",
         *["gifts", "box", "card", "new card", "dex", "friends", "thanked"],
+        *["pack", "pack card", "pack cards", "saved"],
     ],
 )
 def test_it_starts_on_any_page(page: str) -> None:
@@ -118,6 +119,38 @@ def test_a_card_alone_comes_without_a_box() -> None:
     game = CollectGame({}, ["card"])
 
     assert play(game) == ["took the gifts", "sent thanks", END]
+
+
+def test_a_pack_among_the_gifts_is_opened() -> None:
+    """The game opens it as soon as it is claimed, and waits until its cards were looked at."""
+    game = CollectGame({}, ["items", "pack", "new card"])
+
+    told = play(game)
+
+    assert game.done == ["gifts", "opened", "registered", "thanked"]
+    assert told == [
+        *["took the gifts", "opened a pack", "registered a new card", "sent thanks"],
+        END,
+    ]
+
+
+def test_a_pile_of_packs_is_no_reason_to_restart() -> None:
+    """Each is a step further, however long all of them take."""
+    game = CollectGame({}, ["pack"] * 30)
+
+    play(game)
+
+    assert game.done == ["gifts", *["opened"] * 30]
+    assert not game.delays
+
+
+def test_a_game_that_closed_on_a_pack_goes_on_after_the_restart() -> None:
+    """It says twice that nothing was lost, and again after each start until that is read."""
+    game = CollectGame({"daily": 1}, page="pack", closes={1})
+
+    assert play(game)[-1] == END
+    assert game.done == ["daily"]
+    assert game.delays == [0]
 
 
 def test_several_friends_are_thanked_at_once() -> None:
@@ -205,12 +238,12 @@ def test_a_mark_that_hops_is_seen_all_the_same(hop: int) -> None:
 @pytest.mark.parametrize("hop", range(3))
 def test_a_slow_computer_collects_everything_too(every: int, hop: int) -> None:
     """Its next look begins as the tap lands, and still shows the page from before."""
-    game = CollectGame(ALL, ["items", "card", "new card"])
+    game = CollectGame(ALL, ["items", "pack", "card", "new card"])
     game.hop = hop
 
     play(game, every=every)
 
-    assert game.done == [*ALL, "gifts", "registered", "thanked"]
+    assert game.done == [*ALL, "gifts", "opened", "registered", "thanked"]
     assert not game.delays
 
 
@@ -291,10 +324,10 @@ def test_no_single_lost_tap_costs_anything() -> None:
     missions = {"event": 2, "C0": 1, "B3": 1}
     failed: dict[int, list[str]] = {}
     for lost in range(300):
-        game = CollectGame(missions, ["new card"], page="list")
+        game = CollectGame(missions, ["pack", "new card"], page="list")
         game.mute = {lost}
         play(game)
-        if game.done != [*missions, "gifts", "registered", "thanked"]:
+        if game.done != [*missions, "gifts", "opened", "registered", "thanked"]:
             failed[lost] = game.done
 
     assert not failed
@@ -333,7 +366,7 @@ def test_an_interrupted_battle_is_given_up(bot: Collector, sign: Sign) -> None:
     "sign",
     [
         *[Sign.CONTINUE, Sign.EMBLEM, Sign.NEXT, Sign.FORFEIT, Sign.RETRY, Sign.OK],
-        *[Sign.THANKS, Sign.TITLE, Sign.SAVED],
+        *[Sign.THANKS, Sign.TITLE, Sign.REVEAL, Sign.SAVED],
     ],
 )
 def test_a_button_in_the_way_is_tapped(bot: Collector, sign: Sign) -> None:
@@ -410,7 +443,7 @@ def test_it_collects_all_or_says_that_it_did_not_whatever_goes_wrong(
     closes: AbstractSet[int], mute: AbstractSet[int], blind: AbstractSet[int]
 ) -> None:
     """The game may close at any time, and any tap or look may be lost."""
-    game = CollectGame(ALL, ["items", "card", "new card"], closes=closes)
+    game = CollectGame(ALL, ["items", "pack", "card", "new card"], closes=closes)
     game.mute, game.blind = mute, blind
 
     told = play(game, limit=6_000)
