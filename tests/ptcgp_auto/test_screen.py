@@ -45,6 +45,7 @@ SIGNS: Final = {
     "interrupted_solo": {Sign.RESUME_SOLO},
     "items": {Sign.ITEMS},
     "items_many": {Sign.ITEMS},
+    "items_sent": {Sign.ITEMS},
     "lost": {Sign.LOST},
     "missions": {Sign.COMPLETE_ALL, Sign.MISSION_GROUP, Sign.CLOSE},
     "missions_done": {Sign.MISSION_GROUP, Sign.CLOSE},
