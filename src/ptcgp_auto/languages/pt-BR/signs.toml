@@ -79,8 +79,8 @@ tap = [450, 1508]
 [offline] # "Conexão instável"
 at = [348, 686]
 
-[ok] # "OK", under an error that ends the session
-at = [400, 1090]
+[ok] # "OK", under an error that ends the session, and the edge of its dark box: a box with items is
+at = [416, 1060] # white, and can have its own in the same place
 
 [open] # "EXP", among the rewards of a step-up battle; pale on one that is still locked
 at = [758, 700]

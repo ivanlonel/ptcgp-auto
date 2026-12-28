@@ -333,8 +333,10 @@ With missions and gifts, the bot taps some places that it knows only from their 
 the missions on the home screen, the house in the bottom bar, the « and the ✕ below the missions and
 the gifts, and, in the list of expansions, the tab of the next series. What has a *!* it taps a
 little inside the corner that the mark is on. A box with items grows with them, from the middle of
-the screen, so the height of its ribbon says where its *OK* is. A button that is out of use is pale,
-and the bot tells it by its contrast.
+the screen, so the height of its ribbon says where its *OK* is. When a mission gives a pack, a line
+in the box says that it is among the gifts, and *OK* is just where an error has its own. So the bot
+knows an error's by the edge of its dark box, too. A button that is out of use is pale, and the bot
+tells it by its contrast.
 
 A deck's number is white on any colour, so it is read by its digits' shapes alone, in two sizes: among
 the decks and on a battle's page. Whether a level's counter is full needs no reading: the bot compares
