@@ -166,7 +166,7 @@ goes on, as points of lost battles count too.
 12:31:05  BlueStacks App Player 1, missions and gifts, until none is left
 12:31:46  took the rewards of missions
 12:32:18  took the gifts
-12:32:31  registered a new card
+12:32:31  registered new cards
 12:32:46  sent thanks
 12:33:31  nothing is left to collect
 ```
@@ -187,7 +187,8 @@ shown anything new.
 | A box, such as *Itens obtidos*                      | Taps *OK*                                                                                                 |
 | *Siga a linha para abrir*, on a pack                | Swipes along the line, which opens the pack                                                               |
 | A card from that pack, with ▷▷ beside it            | Taps the card, until all were shown                                                                       |
-| A card it received                                  | Taps on. One that is new it swipes up, which registers it                                                 |
+| A card it received                                  | Taps on                                                                                                   |
+| *Deslize a carta para cima*, or *as cartas*         | Swipes up, which registers all new cards of one expansion. The next expansion's may follow                |
 | *Valeu!*                                            | Taps it. The game asks once for all friends who sent a card                                               |
 | *Não há itens para resgatar.*                       | Goes home after 5 seconds: that question may still come                                                   |
 
@@ -197,6 +198,10 @@ Whatever goes wrong is handled as in online matches.
 and the game goes on only after somebody has followed the line and seen every card. So the bot does
 that, for these packs only. It taps the card itself, because a tap beside it hides everything else,
 the ▷▷ too.
+
+**New cards.** The game shows those of one expansion at a time, and a single swipe registers them
+all. What it asks for depends on how many there are, *a carta* or *as cartas*, so the bot goes by the
+picture of the card dex beside the words.
 
 **The marks.** When the missions are opened from the home screen, the game shows the first group that
 has something to collect, and otherwise the list. So the bot goes by the *!* only in a list that came

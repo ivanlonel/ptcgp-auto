@@ -272,7 +272,7 @@ def test_it_collects_missions_and_gifts_until_none_is_left(
         f"{phone.name}, missions and gifts, until none is left",
         "took the rewards of missions",
         "took the gifts",
-        "registered a new card",
+        "registered new cards",
         "sent thanks",
         "nothing is left to collect",
     ]

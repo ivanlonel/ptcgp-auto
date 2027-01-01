@@ -46,6 +46,9 @@ tap = [450, 1508]
 at = [834, 538]
 tap = [728, 575]
 
+[register] # the card dex beside the request to swipe new cards up, worded for one card or several
+at = [108, 182]
+
 [reveal] # the ▷▷ beside a card from a pack; the tap is on the card, as one beside it only hides the ▷▷
 at = [766, 1476]
 tap = [450, 800] # on the next page this is between two rows of cards

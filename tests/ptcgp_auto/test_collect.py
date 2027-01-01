@@ -71,7 +71,7 @@ def test_it_collects_the_missions_first_and_then_the_gifts() -> None:
     assert told == [
         *["took the rewards of missions"] * len(ALL),
         "took the gifts",
-        "registered a new card",
+        "registered new cards",
         "sent thanks",
         END,
     ]
@@ -129,7 +129,7 @@ def test_a_pack_among_the_gifts_is_opened() -> None:
 
     assert game.done == ["gifts", "opened", "registered", "thanked"]
     assert told == [
-        *["took the gifts", "opened a pack", "registered a new card", "sent thanks"],
+        *["took the gifts", "opened a pack", "registered new cards", "sent thanks"],
         END,
     ]
 
