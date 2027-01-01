@@ -99,9 +99,6 @@ at = [254, 68]
 at = [60, 318]
 until = [700, 1240]
 
-[register] # "Deslize a carta para cima para", above a card that is new
-at = [266, 184]
-
 [resume] # "... em progresso. Quer continuar?", after a crash in a battle; the tap is on "Sim"
 at = [100, 670]
 tap = [645, 1065]

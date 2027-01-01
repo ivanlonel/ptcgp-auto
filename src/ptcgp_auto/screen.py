@@ -166,7 +166,7 @@ class Sign(StrEnum):
     RECOMMENDED = "recommended"
     """The tag of a deck the game recommends, among the player's decks."""
     REGISTER = "register"
-    """The request to swipe a new card up, which registers it."""
+    """The card dex beside the request to swipe up new cards, one or several, to register them."""
     RESUME = "resume"
     """The question whether to go on with an interrupted battle."""
     RESUME_SOLO = "resume_solo"

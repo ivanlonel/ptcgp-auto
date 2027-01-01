@@ -94,7 +94,7 @@ DEEDS: Final[Mapping[Sign, tuple[AbstractSet[Sign], str]]] = {
     Sign.COMPLETE_ALL: (RECEIVED, "took the rewards of missions"),
     Sign.CLAIM_ALL: (RECEIVED, "took the gifts"),
     Sign.PACK: (frozenset({Sign.REVEAL}), "opened a pack"),
-    Sign.REGISTER: (frozenset({Sign.NEXT}), "registered a new card"),
+    Sign.REGISTER: (frozenset({Sign.NEXT}), "registered new cards"),
     Sign.THANKS: (frozenset({Sign.CLOSE}), "sent thanks"),
 }
 """What the answer to a sign does, after what shows next if it has worked."""
