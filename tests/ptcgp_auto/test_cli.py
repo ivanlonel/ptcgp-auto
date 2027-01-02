@@ -2,7 +2,7 @@
 
 import json
 from functools import partial
-from itertools import count, pairwise, product
+from itertools import pairwise, product
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Final
@@ -144,7 +144,7 @@ def test_it_wins_the_step_up_battles_until_none_is_left(
     folder: Path, phone: Instance, run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """It chooses a deck, switches the auto-battle on, and closes BlueStacks in the end."""
-    clock = count()
+    clock = iter(range(1_000))  # ends the test if the bot does something else
     monkeypatch.setattr(
         "ptcgp_auto.runner.time",
         SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
@@ -188,7 +188,7 @@ def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
     phone: Instance, run: Run, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """It takes the deck asked for, and looks through the whole list before it ends."""
-    clock = count()
+    clock = iter(range(1_000))  # ends the test if the bot does something else
     monkeypatch.setattr(
         "ptcgp_auto.runner.time",
         SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
@@ -196,7 +196,7 @@ def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
     tell(
         folder,
         ("solo_menu", Sign.RANDOM),
-        ("randoms", (600, 1109)),
+        ("randoms", (600, 1100)),
         ("fight", (450, 1030)),
         ("decks_middle", (243, 1371)),
         ("decks_middle", DECK_6),

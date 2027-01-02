@@ -40,7 +40,7 @@ def areas(seen: Seen, pictures: Mapping[Sign, Picture]) -> Iterator[tuple[slice,
         yield np.s_[y - 50 : y + 50, x - 70 : x + 70]
     if Sign.CLOCK in seen.signs:
         yield from HEALTH_BARS
-    if Sign.RANDOMS in seen.signs:
+    if Sign.RANDOMS in seen.signs or Sign.STEPS in seen.signs:
         yield COUNTERS
 
 

@@ -167,10 +167,10 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :return: Where the open battle and the ones that were won show.
         """
         top = 636 - self.scroll
-        done = [(753, top + CARD * card + 233) for card in range(self.won)]
+        done = [(721, top + CARD * card + 211) for card in range(self.won)]
         opened = [(793, top + CARD * self.won + 246)] if self.won < self.battles else []
         return {
-            Sign.DONE: [(x, y) for x, y in done if 649 <= y <= 1431],
+            Sign.DONE: [(x, y) for x, y in done if 627 <= y <= 1453],
             Sign.OPEN: [(x, y) for x, y in opened if 722 <= y <= 1378],
         }
 
@@ -370,11 +370,11 @@ class RandomGame(SoloGame):
     @override
     def cards(self) -> dict[Sign, list[Point]]:
         tops = [636 - self.scroll + CARD * level for level in range(len(LEVELS))]
-        flags = [(405, top + 239) for level, top in enumerate(tops) if not self.finished(level)]
-        ticks = [(753, top + 233) for top, first in zip(tops, self.first, strict=True) if first]
+        flags = [(405, top + 230) for level, top in enumerate(tops) if not self.finished(level)]
+        ticks = [(721, top + 211) for top, first in zip(tops, self.first, strict=True) if first]
         return {
-            Sign.DONE: [(x, y) for x, y in ticks if 649 <= y <= 1431],
-            Sign.UNFINISHED: [(x, y) for x, y in flags if 692 <= y <= 1318],
+            Sign.DONE: [(x, y) for x, y in ticks if 627 <= y <= 1453],
+            Sign.UNFINISHED: [(x, y) for x, y in flags if 683 <= y <= 1221],
         }
 
     @override

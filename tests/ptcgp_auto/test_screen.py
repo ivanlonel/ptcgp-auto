@@ -64,6 +64,8 @@ SIGNS: Final = {
     "pack_card": {Sign.REVEAL},
     "randoms": {Sign.RANDOMS, Sign.UNFINISHED, Sign.DONE, Sign.BATTLE_MENU},
     "randoms_end": {Sign.RANDOMS, Sign.UNFINISHED, Sign.BATTLE_MENU},
+    "randoms_event": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
+    "randoms_event_end": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "randoms_finished": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "randoms_won": {Sign.RANDOMS, Sign.DONE, Sign.BATTLE_MENU},
     "ready": {Sign.BATTLE, Sign.SETUP, Sign.SECOND, Sign.MENU},
@@ -75,8 +77,8 @@ SIGNS: Final = {
     "searching": {Sign.SEARCHING},
     "solo_menu": {Sign.STEP_UP, Sign.RANDOM, Sign.BATTLE_MENU},
     "splash": {Sign.CONTINUE},
-    "steps": {Sign.STEPS, Sign.OPEN, Sign.DONE, Sign.BATTLE_MENU},
-    "steps_won": {Sign.STEPS, Sign.DONE, Sign.BATTLE_MENU},
+    "steps": {Sign.STEPS, Sign.OPEN, Sign.UNFINISHED, Sign.DONE, Sign.BATTLE_MENU},
+    "steps_won": {Sign.STEPS, Sign.UNFINISHED, Sign.DONE, Sign.BATTLE_MENU},
     "surrender": {Sign.SURRENDER, Sign.END_TURN, Sign.CLOCK},
     "taken": {Sign.TAKEN},
     "thanked": {Sign.CLOSE, Sign.WON},
@@ -239,12 +241,21 @@ def test_a_locked_battle_is_not_open() -> None:
 @pytest.mark.parametrize(
     ("name", "levels"),
     [
-        ("randoms", [1208]),
-        ("randoms_end", [967, 1301]),
+        ("randoms", [1199]),
+        ("randoms_end", [958]),
         ("randoms_finished", []),
         ("randoms_won", []),
+        ("randoms_event", []),
+        ("randoms_event_end", []),
     ],
-    ids=["1/1 and 1/2", "0/4 and 0/5", "1/1 and 2/2", "4/4 and 5/5"],
+    ids=[
+        "1/1 and 1/2",
+        "0/4, and 0/5 too low",
+        "1/1 and 2/2",
+        "4/4 and 5/5",
+        "1/1, and 2/2 above an event's notice",
+        "4/4, and 5/5 half behind an event's notice",
+    ],
 )
 def test_a_level_with_a_full_counter_is_finished(name: str, levels: list[int]) -> None:
     """The tick isn't enough: the game shows it once the level was won."""
@@ -259,16 +270,34 @@ def test_a_level_that_was_never_won_is_not_finished() -> None:
     unwon[:1000, 600:] = 0
 
     assert [y for _, y in READER.read(unwon).places[Sign.UNFINISHED]] == pytest.approx(
-        [875], abs=3
+        [866], abs=3
     )
 
 
 def test_a_tick_shows_beside_the_handle_of_the_list() -> None:
     """For some seconds after a scroll the game shows one, which can hide the end of a tick."""
     scrolled = screen("randoms_finished")
-    scrolled[:, 805:] = 245
+    scrolled[:, 785:] = 245
 
     assert Sign.UNFINISHED not in READER.read(scrolled).signs
+
+
+def test_the_last_level_can_be_unfinished_behind_the_notice_of_an_event() -> None:
+    """It can't be scrolled any higher, and the notice never goes away."""
+    counter = np.s_[1190:1250, 446:484]
+    left = screen("randoms_event_end")
+    left[counter] = left[counter][:, ::-1].copy()  # makes a 2 of the first 5
+
+    assert READER.read(left).places[Sign.UNFINISHED] == ((405, 1216),)
+
+
+def test_a_level_behind_the_notice_of_an_event_is_left_for_another_look() -> None:
+    """Its counter shines through, but its tick can't be told."""
+    lower = screen("randoms_finished")
+    lower[660:1360] = lower[600:1300].copy()
+    lower[1226:1306, 600:] = 245
+
+    assert Sign.UNFINISHED not in READER.read(lower).signs
 
 
 def test_a_level_in_the_shadow_above_the_list_is_left_for_another_look() -> None:
@@ -279,7 +308,7 @@ def test_a_level_in_the_shadow_above_the_list_is_left_for_another_look() -> None
 
     places = READER.read(shaded).places.get(Sign.UNFINISHED, ())
 
-    assert [y for _, y in places] == pytest.approx([1001], abs=3)
+    assert [y for _, y in places] == pytest.approx([992], abs=3)
 
 
 def test_a_level_whose_counter_has_not_loaded_is_not_finished() -> None:
@@ -327,6 +356,22 @@ def test_a_list_that_scrolled_is_told_from_one_at_its_end(shift: int, *, same: b
     after[620:1300] = np.roll(after[620:1300], shift, axis=0)
 
     assert READER.read(before).shows_the_same(READER.read(after)) is same
+
+
+def test_a_counter_is_read_above_the_notice_of_an_event() -> None:
+    """For a moment of each pulse, one of its numbers shows through the notice, not the other."""
+    seen = screen("randoms_event_end")
+    seen[1226:1236, 446:484] = seen[1216:1226, 446:484]
+
+    assert Sign.UNFINISHED not in READER.read(seen).signs
+
+
+def test_a_list_at_its_end_is_told_while_the_notice_of_an_event_pulses() -> None:
+    """It gets paler and darker every other second, whether or not the list scrolls below it."""
+    darker, paler = screen("randoms_event_end"), screen("randoms_event_end")
+    paler[1226:1306] = paler[1226:1306] // 2 + 120
+
+    assert READER.read(darker).shows_the_same(READER.read(paler))
 
 
 @pytest.mark.parametrize(
