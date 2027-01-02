@@ -357,6 +357,8 @@ class RandomGame(SoloGame):
         self.lost_points = lost_points
         self.won = len(LEVELS)  # so that none is locked
         self.points, self.first = [0] * len(LEVELS), [False] * len(LEVELS)
+        self.doubled = False
+        """Whether the tap that opens the list comes twice, and so lands on a level, too."""
 
     def finished(self, level: int) -> bool:
         """
@@ -376,6 +378,12 @@ class RandomGame(SoloGame):
             Sign.DONE: [(x, y) for x, y in ticks if 627 <= y <= 1453],
             Sign.UNFINISHED: [(x, y) for x, y in flags if 683 <= y <= 1221],
         }
+
+    @override
+    def tap(self, now: int, sign: Sign | None, point: Point) -> None:
+        super().tap(now, sign, point)
+        if self.doubled and sign is Sign.RANDOM:
+            self.touch(now, (235, 1245))
 
     @override
     def end(self, *, won: bool) -> None:

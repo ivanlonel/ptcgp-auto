@@ -471,9 +471,10 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :param seen: What is seen.
         :return: The tap that brings it closer, if there is one.
         """
-        self._passes, self._returning = 0, False
+        self._returning = False
         if not self._opened:
             return _tap(seen, Sign.CLOSE)  # the user may have left the page of a won one open
+        self._passes = 0
         if not self._choice.suits(seen):
             return self._choice.open(seen)
         return _tap(seen, Sign.FIGHT if Sign.AUTO_ON in seen.signs else Sign.AUTO_OFF)
