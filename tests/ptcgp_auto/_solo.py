@@ -75,6 +75,8 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         self.won, self.auto, self.ends, self.left = 0, False, -1, 0
         self.victory, self.opened, self.deaf, self.numb = False, 0, 0, 0
         self.card, self.flash = 0, 3
+        self.picked = 0
+        """How often a battle was chosen from the list."""
         self.rental, self.own = False, True
         self.blind: AbstractSet[int] = frozenset()
         """When a look misses the flags of the levels and the numbers of the decks."""
@@ -229,7 +231,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
         :param won: Whether it was won.
         """
         self.ends, self.victory = -1, won
-        self.won += won
+        self.won += won and self.card == self.won
 
     def take(self, now: int, action: Action | None) -> None:
         """
@@ -307,6 +309,7 @@ class SoloGame:  # pylint: disable=too-many-instance-attributes  # one per thing
                 self.card = (y + self.scroll - 636) // CARD
                 assert self.card <= self.won, "that battle is locked"
                 assert 600 <= y <= 1330, "something covers that place"
+                self.picked += 1
                 self.page, self.auto, self.shows = "page", False, now + 1
             case "page":
                 assert 820 <= y <= 1240, "the deck isn't there"

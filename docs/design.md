@@ -13,7 +13,8 @@ It comes in stages, each started once the one before works:
 
 1. Online matches: event matches first, ranked matches when a season opens.
 1. Solo step-up battles, with the game's own auto-battle, until all are won.
-1. Solo random battles, with the game's own auto-battle, until all rewards are won.
+1. Solo random battles, with the game's own auto-battle, until all rewards are won, or for as many
+   wins as asked for while an event pays for each.
 1. The rewards of missions, and the gifts, until none is left.
 
 This page describes all of them but the ranked matches.
@@ -89,12 +90,13 @@ limit of its own.
 
 The game has a list of these battles for each expansion, and a battle opens once the one before it
 is won. The bot plays the next open one with the game's own auto-battle, and ends when the whole
-list is won. A battle is done once it is won: its tasks, which pay shop tickets, are left alone.
+list is won, or with `--wins N` once it has won N battles. A battle is done once it is won: its
+tasks, which pay shop tickets, are left alone.
 
 | It sees                             | It does                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | The battle menu, or its *Solo* page | Goes on to the list                                                           |
-| The list                            | Scrolls down to the open battle and taps it. At the end without one, it stops |
+| The list                            | Scrolls down to the open battle and taps it. Without one, stops or *plays on* |
 | A battle's page it didn't open      | Closes it: that battle may be won already                                     |
 | A battle's page                     | Chooses the deck, switches *Auto* on, and taps *Batalhar!* once it is on      |
 | A battle with *Auto* off            | Switches it on                                                                |
@@ -123,6 +125,10 @@ find the deck, going through them twice from the top, it stops and says so.
 
 **Losses.** The list can't be played past a lost battle, so the bot tries again until it wins. With
 `--losses N` it stops after N losses in a row.
+
+**Playing on.** With `--wins N` the bot plays the last battle again once the whole list is won, until
+it has won N in all, as in [the random battles](#what-it-does-in-solo-random-battles). That only pays
+if an event says so: the one at the turn of 2027 gave nothing for a battle that was won before.
 
 ## What it does in solo random battles
 
@@ -158,6 +164,15 @@ chosen, after a loss too: against another opponent each time, one loss says litt
 
 **Losses.** With `--losses N` it stops after N losses in a row, whatever their levels. Without it, it
 goes on, as points of lost battles count too.
+
+**Playing on.** An event can pay for these battles long after the game's own rewards are won: at the
+turn of 2027, each win at *Expert* gave a promo pack for sure, and one at a lower level only by
+chance. So with `--wins N` the bot doesn't stop when nothing is left to win, but plays the last level
+of the list, *Expert*, again and again until it has won N battles in all. It still wins first what the
+game itself pays for. As that level has nothing left to win, the bot doesn't look at the list after
+each battle, but starts the next one on the page that the game opens by itself. It only goes by the
+list again after a restart or when that page stays away, as another level's page may open then. The
+packs are among the gifts, where [`collect`](#what-it-does-with-missions-and-gifts) opens them.
 
 ## What it does with missions and gifts
 
@@ -309,9 +324,10 @@ A match whose result it never saw counts as a match, not as a win. One that was 
 any of it counts by its result, as long as it saw the game look for the opponent. With `--close`,
 it also closes the BlueStacks instance once the number is reached.
 
-Solo battles: with Ctrl+C, once all step-up battles or all rewards of the random ones are won, or
-after `--losses N` in a row. `--close` works in both of the last two cases. They also stop
-when there is no deck with the number of `--deck`.
+Solo battles: with Ctrl+C, after `--losses N` in a row, and once all step-up battles or all rewards of
+the random ones are won. With `--wins N` they stop after N wins, counted from the start, instead of
+when nothing is left to win. `--close` works in all cases but the first. They also stop when there is
+no deck with the number of `--deck`.
 
 Missions and gifts: with Ctrl+C, or once nothing is left to collect. With `--close`, it also closes
 the instance then.
@@ -335,6 +351,10 @@ scrolls by about half a screen at a time, slowly, because a quick swipe would sk
 end when three scrolls in a row change nothing: one can get lost. It taps the battle beside the
 reward it found and the deck below the tag, and opens the decks, and among them the player's own, by
 tapping places it knows.
+
+If all three get lost, the top of a list looks like its end. So before the bot plays the last battle
+again and again, it checks that the last tick is lower than any at the top of a list, and otherwise
+searches the list once more.
 
 An event can lay a notice over the lower part of the random battles' list. Even at the end of the list
 it hides the lower half of the last level's tick, flag and counter. It pulses, and what is behind it

@@ -224,6 +224,45 @@ def test_it_plays_the_random_battles_until_nothing_is_left_to_win(
     assert code == 0
 
 
+def test_it_plays_the_last_random_level_on_during_an_event(
+    phone: Instance, run: Run, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The event's notice hides part of it, and the game opens its page again by itself."""
+    clock = iter(range(1_000))  # ends the test if the bot does something else
+    monkeypatch.setattr(
+        "ptcgp_auto.runner.time",
+        SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None),
+    )
+    tell(
+        folder,
+        ("solo_menu", Sign.RANDOM),
+        ("randoms_event", Sign.BATTLE_MENU),
+        ("solo_menu", Sign.RANDOM),
+        ("randoms_event_end", (600, 1097)),
+        ("fight_auto", Sign.FIGHT),
+        ("battle_auto", None),
+        ("won", Sign.CONTINUE),
+        ("won_next", Sign.NEXT),
+        ("fight_auto", Sign.FIGHT),
+        ("battle_auto", None),
+        ("won", Sign.CONTINUE),
+        ("won_next", Sign.NEXT),
+        ("fight_auto", None),
+    )
+
+    code, lines, errors = run("random", "coleção", "--wins", "2")
+
+    assert not errors
+    assert lines == [
+        f"{phone.name}, random battles, until 2 battles are won",
+        "all rewards are won, playing on",
+        "#1 won   in 0 min",
+        "#2 won   in 0 min",
+        "2 battles in 0 min: 2 won",
+    ]
+    assert code == 0
+
+
 def test_it_collects_missions_and_gifts_until_none_is_left(
     folder: Path, phone: Instance, run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -311,6 +350,11 @@ def test_it_says_what_it_will_collect(
             ["random", "cole", "--losses", "4"],
             "random battles, until all rewards are won or 4 in a row are lost",
         ),
+        (["random", "cole", "--wins", "20"], "random battles, until 20 battles are won"),
+        (
+            ["step-up", "cole", "--wins", "1", "--losses", "3"],
+            "step-up battles, until 1 battle is won or 3 in a row are lost",
+        ),
         (
             ["step-up", "cole", "--resume-after", "3"],
             "step-up battles, until all are won, resumes 3 min after another login",
@@ -368,6 +412,24 @@ def test_it_stops_after_the_losses_in_a_row_asked_for(
     assert lines[2:] == ["lost 1 battle in a row", "1 battle in 0 min: 1 lost"]
     assert decided[-1] == Stop()
     assert code == 0
+
+
+@pytest.mark.parametrize("command", ["step-up", "random"])
+def test_solo_battles_stop_at_the_wins_asked_for(
+    run: Run, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """Both commands pass them on to the bot."""
+    decided: list[Action | None] = []
+
+    def one_win(_: Instance, __: Reader, decide: Decide, ___: Complain) -> None:
+        for now, sign in enumerate([Sign.MENU, Sign.WON, *[Sign.FIGHT] * 3]):
+            decided.append(decide(now, see(sign)))
+
+    monkeypatch.setattr("ptcgp_auto.cli.play", one_win)
+
+    run(command, "cole", "--wins", "1")
+
+    assert decided[-1] == Stop()
 
 
 @pytest.mark.parametrize(
@@ -555,7 +617,7 @@ def test_a_wrong_request_is_refused(run: Run, arguments: list[str], message: str
 @pytest.mark.parametrize(
     ("command", "option"),
     [
-        *product(["step-up", "random"], ["--losses", "--deck", "--resume-after"]),
+        *product(["step-up", "random"], ["--wins", "--losses", "--deck", "--resume-after"]),
         ("collect", "--resume-after"),
     ],
 )

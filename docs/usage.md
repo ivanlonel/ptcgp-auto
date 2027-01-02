@@ -51,10 +51,15 @@ different types ready: after a loss it takes the next one with the tag. If none 
 the deck on the battle's page. With `--deck` it plays with the deck you name, by its number in the
 game. A battle's tasks are left alone.
 
+With `--wins` it plays until it has won that many, the last battle again and again once all are won.
+That is for events that pay for it: a battle that was won before has nothing left to give but its
+tasks.
+
 | Command                           | What it does                                             |
 | --------------------------------- | -------------------------------------------------------- |
 | `ptcgp-auto step-up 1`            | Plays on *BlueStacks App Player 1*, if there are several |
 | `ptcgp-auto step-up 1 --deck 3`   | Plays with your deck 03, whatever the game recommends    |
+| `ptcgp-auto step-up 1 --wins 5`   | Stops after 5 wins, with or without open battles left    |
 | `ptcgp-auto step-up 1 --losses 5` | Stops after 5 losses in a row, instead of trying on      |
 | `ptcgp-auto step-up 1 --close`    | Closes that instance, too, once it stops                 |
 
@@ -71,10 +76,15 @@ them all.
 It keeps the deck the game offers, which is the last one played or chosen, after a loss too. To play
 with another, name it with `--deck`, by its number in the game.
 
+While an event gives a promo pack for each win, say with `--wins` how many battles to win. Once all
+rewards are won, the bot then plays the last level, *Expert*, again and again. The packs are among
+your gifts: `ptcgp-auto collect` opens them.
+
 | Command                          | What it does                                             |
 | -------------------------------- | -------------------------------------------------------- |
 | `ptcgp-auto random 1`            | Plays on *BlueStacks App Player 1*, if there are several |
 | `ptcgp-auto random 1 --deck 3`   | Plays with your deck 03                                  |
+| `ptcgp-auto random 1 --wins 20`  | Stops after 20 wins, with or without rewards left        |
 | `ptcgp-auto random 1 --losses 5` | Stops after 5 losses in a row, instead of playing on     |
 | `ptcgp-auto random 1 --close`    | Closes that instance, too, once it stops                 |
 

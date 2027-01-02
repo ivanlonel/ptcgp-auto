@@ -151,6 +151,7 @@ def step_up(
     /,
     *,
     deck: Target = None,
+    wins: Target = None,
     losses: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
     resume_after: Target = None,
@@ -162,6 +163,8 @@ def step_up(
         other part that fits no other instance. Not needed for the only one.
     :param deck: The number of your deck to play with. Otherwise it takes the ones the game
         recommends.
+    :param wins: Stop after this many wins. Once all battles are won, it plays the last one again
+        and again until then.
     :param losses: Stop after this many losses in a row. Otherwise it tries until it wins.
     :param close: Close the instance, too, once it stops.
     :param resume_after: When another device logs in to the account, wait this many minutes, then
@@ -169,7 +172,9 @@ def step_up(
     :return: The exit code: 1 when the user has to put something right, or another device has the
         account.
     """
-    return _play_solo(instance, STEP_UP, deck, losses, close=close, resume_after=resume_after)
+    return _play_solo(
+        instance, STEP_UP, deck, wins, losses, close=close, resume_after=resume_after
+    )
 
 
 def random_battles(
@@ -177,6 +182,7 @@ def random_battles(
     /,
     *,
     deck: Target = None,
+    wins: Target = None,
     losses: Target = None,
     close: Annotated[bool, Parameter(negative=())] = False,
     resume_after: Target = None,
@@ -188,6 +194,8 @@ def random_battles(
         other part that fits no other instance. Not needed for the only one.
     :param deck: The number of your deck to play with. Otherwise it keeps the one the game offers,
         which is the last one that was played or chosen.
+    :param wins: Stop after this many wins. Once all rewards are won, it plays the last level again
+        and again until then, for events that pay for each win.
     :param losses: Stop after this many losses in a row. Otherwise it goes on: the points of lost
         battles count, too.
     :param close: Close the instance, too, once it stops.
@@ -196,7 +204,7 @@ def random_battles(
     :return: The exit code: 1 when the user has to put something right, or another device has the
         account.
     """
-    return _play_solo(instance, RANDOM, deck, losses, close=close, resume_after=resume_after)
+    return _play_solo(instance, RANDOM, deck, wins, losses, close=close, resume_after=resume_after)
 
 
 def collect(
@@ -255,6 +263,7 @@ def _play_solo(
     instance: str | None,
     series: Series,
     deck: int | None,
+    wins: int | None,
     losses: int | None,
     *,
     close: bool,
@@ -266,19 +275,28 @@ def _play_solo(
     :param instance: What the user calls the instance to play on.
     :param series: The list.
     :param deck: The number of the deck to play with, if the user wants a certain one.
+    :param wins: After how many wins to stop, instead of when nothing is left to win.
     :param losses: After how many losses in a row to stop, if after any.
     :param close: Whether to close the instance once the bot stops.
     :param resume_after: After how many minutes to go on when another device logs in, if at all.
     :return: The exit code.
     """
-    until = f"until {series.goal}"
+    goal = series.goal if wins is None else f"{_count(wins, 'battle is', 'battles are')} won"
+    until = f"until {goal}"
     if losses is not None:
         until += f" or {losses} in a row {'is' if losses == 1 else 'are'} lost"
     choice = [] if deck is None else [f"deck {deck}"]
 
     def start(reporter: _Reporter, delay: float | None) -> _Decide:
-        report, tell = reporter.match, reporter.say
-        return Solo(series, report, tell, losses or inf, deck, resume_after=delay).step
+        return Solo(
+            series,
+            reporter.match,
+            reporter.say,
+            losses or inf,
+            deck,
+            wins=wins or inf,
+            resume_after=delay,
+        ).step
 
     intro, nouns = ", ".join([series.name, *choice, until]), ("battle", "battles")
     return _play(instance, intro, nouns, start, close=close, resume_after=resume_after)
