@@ -196,8 +196,10 @@ Whatever goes wrong is handled as in online matches.
 
 **Packs.** A mission can give a pack, which then is among the gifts. *Resgatar Tudo* opens it at once,
 and the game goes on only after somebody has followed the line and seen every card. So the bot does
-that, for these packs only. It taps the card itself, because a tap beside it hides everything else,
-the ▷▷ too.
+that, for these packs only. Packs of the same kind open together, ten at once for example, with one
+line for all. The swipe goes on past the end of the line for a tenth of a second: if the finger is
+gone sooner, the game can miss that it got there, and the packs close again. The bot taps the card
+itself, because a tap beside it hides everything else, the ▷▷ too.
 
 **New cards.** The game shows those of one expansion at a time, and a single swipe registers them
 all. What it asks for depends on how many there are, *a carta* or *as cartas*, so the bot goes by the
