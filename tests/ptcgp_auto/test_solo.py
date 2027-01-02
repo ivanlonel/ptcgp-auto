@@ -736,6 +736,14 @@ def test_a_tap_that_is_lost_is_no_search_for_a_level(scroll: int) -> None:
         assert play(game) == ["won", "all rewards are won"], second
 
 
+def test_a_tap_that_comes_twice_is_no_reason_to_search_for_ever() -> None:
+    """On a slow computer the menu still shows after the first, and the second opens a level."""
+    game = RandomGame()
+    game.points, game.first, game.doubled = [3, 5, 15, 50], [True] * 4, True
+
+    assert play(game) == ["all rewards are won"]
+
+
 def test_levels_that_load_late_are_not_missed() -> None:
     """On a slow connection they may do so each time."""
     game = RandomGame()
