@@ -72,6 +72,19 @@ def test_of_a_list_only_the_signs_are_left(
     assert not decode((tmp_path / "blanked.png").read_bytes())[1190:1210].any()
 
 
+@pytest.mark.parametrize("name", ["steps_won", "randoms_event_end"])
+def test_a_list_keeps_its_counters(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
+) -> None:
+    """The bot compares their numbers, and without them every battle would look finished."""
+    blank(monkeypatch, SCREENS / f"{name}.png", tmp_path / "blanked.png")
+
+    assert_array_equal(
+        decode((tmp_path / "blanked.png").read_bytes()),
+        decode((SCREENS / f"{name}.png").read_bytes()),
+    )
+
+
 def test_a_language_reads_its_own_signs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Otherwise a screenshot in another language would lose what makes it a test screen."""
     with pytest.raises(FileNotFoundError, match="tlh"):

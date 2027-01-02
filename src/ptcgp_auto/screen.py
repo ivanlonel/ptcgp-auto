@@ -52,12 +52,14 @@ How much, from -1 to 1, a sign must look like its picture.
 On 18,025 recorded screens a sign that was there scored more, and one that wasn't scored 0.74 at
 most. Only signs that were fading, shining or half covered fell between.
 """
-SCENE: Final = np.s_[620:1300, 40:790]
+NOTICE: Final = 1225
+"""Where the notice begins that an event can lay over the random battles' list. It pulses."""
+SCENE: Final = np.s_[620:NOTICE, 40:790]
 """What changes when a list scrolls: neither its title, nor the handle beside it."""
 HEALTH_BARS: Final = (np.s_[182:189, 306:355], np.s_[182:189, 485:534], np.s_[182:189, 664:713])
 """Where the health of each Pokémon on the opponent's bench shows, in green while it is whole."""
 COUNTERS: Final = np.s_[643:1335, 380:540]
-"""Where the counters of the random battles' levels are, on their list."""
+"""Where the counters of the solo battles are, on their lists."""
 WHITE: Final = 225
 """How bright, in each colour, the number of a deck is at least. No deck's colour is."""
 MISS: Final = 0.16
@@ -70,12 +72,13 @@ SAME: Final = 0.8
 """
 How much, from -1 to 1, the two numbers of a counter must look alike to be the same.
 
-The same ones scored 0.92 or more, others 0.32 at most.
+The same ones scored 0.87 or more, whatever a notice hid of them, and others 0.58 at most. Only 0/2
+scored more with its lower half hidden, but a level without any reward has no tick either.
 """
 WIDTH: Final = 2
 """How many pixels wider one of them may be then."""
-ROW: Final = 20
-"""How far above or below its counter the tick of a level can be."""
+ROW: Final = 40
+"""How far above or below its counter the tick of a level can be, in pixels."""
 
 
 class Sign(StrEnum):
@@ -491,9 +494,10 @@ def _is_full(screen: Image, flag: Point) -> bool:
     :return: Whether they are.
     """
     x, y = flag
-    # The stroke between them is 86 pixels right of the flag.
+    # The stroke between them is 86 pixels right of the flag, whose picture is its upper half.
     one, other = (
-        _trim(screen[y - 20 : y + 20, left : left + 38].max(axis=2)) for left in (x + 41, x + 93)
+        _trim(screen[y - 11 : min(y + 29, NOTICE), left : left + 38].max(axis=2))
+        for left in (x + 41, x + 93)
     )
     if not one.size or not other.size or abs(one.shape[1] - other.shape[1]) > WIDTH:
         return False

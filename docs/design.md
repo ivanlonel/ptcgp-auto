@@ -336,6 +336,11 @@ end when three scrolls in a row change nothing: one can get lost. It taps the ba
 reward it found and the deck below the tag, and opens the decks, and among them the player's own, by
 tapping places it knows.
 
+An event can lay a notice over the lower part of the random battles' list. Even at the end of the list
+it hides the lower half of the last level's tick, flag and counter. It pulses, and what is behind it
+comes and goes. So the bot only goes by what is above it. It leaves a level that is lower for another
+look, and the notice out of the comparison that says whether the list has scrolled.
+
 With missions and gifts, the bot taps some places that it knows only from their page: the button of
 the missions on the home screen, the house in the bottom bar, the « and the ✕ below the missions and
 the gifts, and, in the list of expansions, the tab of the next series. What has a *!* it taps a

@@ -20,9 +20,11 @@ at = [60, 1556]
 [close] # the ✕ under a pop-up
 at = [420, 1478]
 
-[done] # the faint tick on a solo battle that was won, but for its end: the list's handle can hide that
-at = [694, 600]
-until = [812, 1480]
+# the left of the faint circle on a solo battle that was won, with the upper ends of its tick: the
+# list's handle can hide what is right of that, and an event's notice what is below
+[done]
+at = [652, 600]
+until = [790, 1480]
 
 [due] # the "!" on the corner of missions with a reward or with news, wherever a list has them
 at = [400, 240]
@@ -57,6 +59,8 @@ tap = [450, 800] # on the next page this is between two rows of cards
 at = [0, 1330]
 until = [900, 1373]
 
-[unfinished] # the flag beside a random level's counter; higher up, a shadow can hide the level's tick
+# the upper half of the flag beside a random level's counter; a shadow can hide the level's tick
+# higher up, and an event's notice the flag and the counter further down
+[unfinished]
 at = [377, 675]
-until = [433, 1335]
+until = [433, 1229]
