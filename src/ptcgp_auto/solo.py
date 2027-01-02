@@ -84,6 +84,12 @@ UNSEEN: Final = 8
 """After how many looks without a number a deck has none."""
 HIGHEST: Final = 620
 """Where a list begins, and a little: a battle above that can't be tapped."""
+LAST: Final = 1190
+"""
+How low the tick of a list's last battle is at least. None is at the top of a list.
+
+A list too short to scroll would never get there, but none has been seen.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,7 +312,7 @@ class _Named:
 
 
 class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to remember
-    """Plays a list of solo battles until nothing is left to win."""
+    """Plays a list of solo battles until nothing is left to win, or for a number of wins."""
 
     def __init__(
         self,
@@ -316,6 +322,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         losses: float = inf,
         deck: int | None = None,
         *,
+        wins: float = inf,
         resume_after: float | None = None,
     ) -> None:
         """
@@ -323,9 +330,11 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
 
         :param series: Which list to play.
         :param report: What to do with a battle once it is over.
-        :param tell: What to do with the reason for stopping.
+        :param tell: What to do with what it has to say, such as the reason for stopping.
         :param losses: After how many losses in a row to stop.
         :param deck: The number of the deck to play with, if the user wants a certain one.
+        :param wins: After how many wins to stop. Until then it plays the last battle again and
+            again once nothing is left to win.
         :param resume_after: How long to leave the account to another device that logs in, in
             seconds, if the bot is to come back at all.
         """
@@ -335,8 +344,12 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._tell: Final = tell
         self._losses: Final = losses
         self._deck: Final = deck
+        self._left = wins
+        """How many wins are still to come."""
         self._row = 0
         self._opened = False
+        self._again = False
+        """Whether it plays the last battle on, with nothing left to win."""
         self._from_top = False
         self._passes = 0
         self._returning = False
@@ -372,7 +385,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         if isinstance(seen, Seen):
             self._note(now, seen)
         if order := self._watch.check(now, seen):
-            self._watch.patience = STUCK
+            self._watch.patience, self._opened = STUCK, False
             return order
         if not isinstance(seen, Seen):
             self._top = None, now
@@ -386,7 +399,8 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         returning = self._returning and sign is self._series.title
         if now - self._top[1] < (RETURNING if returning else SETTLING.get(sign, 0)):
             return None
-        self._from_top |= sign is self._series.button
+        if sign is self._series.button:
+            self._from_top, self._opened = True, False
         action = self._answer(now, sign, seen)
         if action is not None:
             self._ready = now + (SCROLLING if isinstance(action, Drag) else REACTION)
@@ -432,9 +446,11 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._watch.patience = STUCK
         if result is not Result.UNKNOWN:
             self._row = self._row + 1 if result is Result.LOST else 0
-        # The game shows the page of the battle again. A level may have nothing left to win now.
-        self._opened &= self._series.in_order and result is not Result.WON
+        self._left -= result is Result.WON
+        # The game opens the battle's page again, but for a win in the step-up battles.
         self._returning = not self._series.in_order or result is not Result.WON
+        # A random level may have nothing left to win now.
+        self._opened &= self._returning if self._series.in_order else self._again
         self._choice = self._choose(lost=result is Result.LOST)
         self._report(Battle(result=result, seconds=seconds))
 
@@ -448,8 +464,9 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :return: What to do, or ``None`` to wait.
         """
         match sign:
-            case Sign.FIGHT | self._series.title if self._row >= self._losses:
-                self._tell(f"lost {self._row} battle{'s' * (self._row > 1)} in a row")
+            case Sign.FIGHT | self._series.title if self._left <= 0 or self._row >= self._losses:
+                if self._left > 0:
+                    self._tell(f"lost {self._row} battle{'s' * (self._row > 1)} in a row")
                 return Stop()
             case Sign.FIGHT:
                 return self._fight(seen)
@@ -487,7 +504,7 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         :return: What to do, or ``None`` to wait.
         """
         if self._series.open in seen.signs:
-            self._opened = True
+            self._opened, self._again = True, False
             return Tap((SCROLL.start[0], max(seen.signs[self._series.open][1] - 100, HIGHEST)))
         if not self._series.in_order and Sign.DONE not in seen.signs:
             return None  # each level shows one or the other once it has loaded
@@ -496,8 +513,14 @@ class Solo:  # pylint: disable=too-many-instance-attributes  # one per thing to 
         self._passes, self._from_top = self._passes + self._from_top, False
         # In a list without an order, a look may have missed a level that no longer shows.
         if Sign.DONE in seen.signs and (self._passes > 1 or self._series.in_order):
-            self._tell(self._series.done)
-            return Stop()
+            if self._left == inf:
+                self._tell(self._series.done)
+                return Stop()
+            if (last := seen.places[Sign.DONE][-1][1]) >= LAST:  # or the swipes were lost
+                if not self._again:
+                    self._tell(f"{self._series.done}, playing on")
+                self._opened = self._again = True
+                return Tap((SCROLL.start[0], last - 100))
         return _tap(seen, Sign.BATTLE_MENU)  # and back, to its top
 
 
