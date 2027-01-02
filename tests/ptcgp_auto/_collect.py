@@ -268,9 +268,10 @@ class CollectGame:  # pylint: disable=too-many-instance-attributes  # one per th
                 series, size = [*SERIES.items()][self.series]
                 down = min(self.scrolled[series] + start - end + 180, max(0, size * CARD - 1060))
                 self.scrolled[series], self.high, self.still = down * self.high, True, now + 1
-            case Drag((left, start), (right, end)) if self.page == "pack":
+            case Drag((left, start), (right, end), seconds) if self.page == "pack":
                 assert left < 115, "the line begins further left"
-                assert right > 785, "the line goes on"
+                past = seconds * (right - 785) / (right - left)
+                assert past > 0.1, "the game can miss that the line was followed to its end"
                 assert {start, end} <= {*range(916, 937)}, "the line isn't there"
                 self.done.append("opened")
                 self.follow(now, 2)

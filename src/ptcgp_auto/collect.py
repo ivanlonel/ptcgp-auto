@@ -31,8 +31,12 @@ MIDDLE: Final = 450
 """How far from the left that *OK* is, while the ribbon is known by its left tail."""
 REGISTER: Final = Drag((450, 1100), (450, 300))
 """What takes a new card up."""
-OPEN: Final = Drag((90, 926), (810, 926), 0.5)
-"""What follows the line on a pack, and a little further on both sides."""
+OPEN: Final = Drag((90, 926), (890, 926), 1)
+"""
+What follows the line on a pack, and goes on past its end, at 785, for a tenth of a second.
+
+If the finger is gone sooner, the game can miss that it got there, and the pack closes again.
+"""
 TRIES: Final = 5
 """How often to open what has the same mark, or a page of missions that the bot doesn't know, if it
 has nothing to take: each time, the mark can have meant other news, or a tap got lost."""

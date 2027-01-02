@@ -146,7 +146,7 @@ def test_a_pile_of_packs_is_no_reason_to_restart() -> None:
 
 def test_a_game_that_closed_on_a_pack_goes_on_after_the_restart() -> None:
     """It says twice that nothing was lost, and again after each start until that is read."""
-    game = CollectGame({"daily": 1}, page="pack", closes={1})
+    game = CollectGame({"daily": 1}, page="pack", closes={2})
 
     assert play(game)[-1] == END
     assert game.done == ["daily"]
